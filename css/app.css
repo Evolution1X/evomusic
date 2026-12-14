@@ -1261,8 +1261,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 }
 .search-clear{color:var(--text)}
 .search-clear:hover{color:var(--text);background:transparent;box-shadow:none}
-.hist-x{opacity:0;pointer-events:none;background:#c91530;color:#fff;border:1px solid #ff7889}
-.hist-x:hover{background:#a80d27;color:#fff}
+.hist-x{
+  opacity:0;pointer-events:none;background:transparent;color:#ff5268;border:0;border-radius:50%;
+  transition:opacity var(--motion-fast),color var(--motion-fast),transform var(--motion-fast)
+}
+.hist-x:hover{background:transparent;color:#ff304d;transform:scale(1.08)}
+.hist-x:focus-visible{outline:2px solid #ff5268;outline-offset:1px}
 .sh-x{color:#ff6174}
 .sh-x:hover{background:#a80d27;color:#fff}
 .shortcut-heading{margin:24px 0 10px;font-size:15px}

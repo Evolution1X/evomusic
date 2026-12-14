@@ -561,6 +561,7 @@ function renderRecent() {
     card.style.position = 'relative';
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'hist-x'; del.title = 'Remove from history';
+    del.setAttribute('aria-label', `Remove ${t.title} from recent history`);
     del.innerHTML = '<span class="side-ico">close</span>';
     del.addEventListener('click', async e => {
       e.stopPropagation();
