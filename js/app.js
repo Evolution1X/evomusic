@@ -1161,6 +1161,7 @@ function renderHistory() {
     txt.addEventListener('click', () => { if (state.playlist) goHome(); el.search.value = q; runSearch(true); });
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'sh-x'; del.title = 'Remove from history';
+    del.setAttribute('aria-label', `Remove recent search: ${q}`);
     del.innerHTML = '<span class="side-ico">close</span>';
     del.addEventListener('click', async e => {
       e.stopPropagation();
@@ -1791,7 +1792,7 @@ function updateUserChip() {
   const u = sess.me;
   const show = !!(u && u.provider !== 'guest');
   el.userChip.style.display = show ? 'flex' : 'none';
-  // Guests get a Sign in button in the same corner instead of a profile chip.
+  // Guests get a Sign in button in the top bar instead of a profile chip.
   if (el.signInBtn) el.signInBtn.style.display = show ? 'none' : 'flex';
   if (!show) { el.userMenu.classList.remove('open'); return; }
   el.userName.textContent = u.name || u.username || u.email || 'You';
