@@ -1,6 +1,12 @@
 __pycache__
 *.pyc
+db/
+.evolution.db*
+.evolution_secret
+.evolution_avatars/
+.evolution_covers/
 .git
 __pycache__/
+db/
 Evolution-Music.zip
 *cookie*.txt

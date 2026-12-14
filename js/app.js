@@ -71,7 +71,7 @@ async function api(url, opt) {
   if (r.status === 202) { const e = new Error('scanning'); e.scanning = true; throw e; }
   let d = {};
   try { d = await r.json(); } catch (_) {}
-  // A ban takes effect everywhere at once: stop the music and raise the terminated screen.
+  // An unavailable account must stop playback and raise the lockout screen.
   if (d && (d.terminated || d.account_status === 'banned')) { try { showTerminated(d.error || ''); } catch (_) {} }
   if (!r.ok) {
     const err = new Error(d.error || ('Request failed (' + r.status + ')'));
@@ -1816,13 +1816,13 @@ async function signOut() {
   }
 }
 
-/* ---------- live account status: a ban locks the player out immediately ---------- */
+/* ---------- live account status ---------- */
 let terminated = false, statusTimer = 0;
 
 function showTerminated(message) {
   if (terminated) return;
   terminated = true;
-  // Keep the 15s poll alive: an administrator lifting the ban reloads the player on its own.
+  // Keep the status poll alive so restored accounts can resume without signing in again.
   // Stop the audio before anything else so a banned account goes quiet at once.
   try { audio.pause(); } catch (_) {}
   audio.removeAttribute('src');
@@ -1846,7 +1846,7 @@ async function checkAccountStatus() {
     if (!r.ok) return;
     const d = await r.json();
     if (d && (d.terminated || d.status === 'banned')) showTerminated(d.message || '');
-    else if (terminated) location.reload();   // ban lifted while the lockout screen was up
+    else if (terminated) location.reload();   // account restored while the lockout screen was up
   } catch (_) {}
 }
 

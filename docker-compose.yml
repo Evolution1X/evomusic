@@ -9,11 +9,12 @@ services:
     environment:
       PORT: "6769"
       MUSIC_ROOT: /app/music
-      EVO_DB: /app/data/.evolution.db
+      DB_DIR: /app/db
+      EVO_DB: /app/db/.evolution.db
       YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
     volumes:
       - evomusic_music:/app/music
-      - evomusic_data:/app/data
+      - evomusic_data:/app/db
       - ./.env:/app/.env
       - ./.evolution_secret:/app/.evolution_secret
   # Lavalink is a local service for Discord voice clients; it is not the browser audio transport.
@@ -30,7 +31,7 @@ services:
       - "127.0.0.1:2333:2333"
 
 # Reuse the volumes the live deployment already owns, so upgrading never loses the
-# library, database or uploaded covers.
+# library or database.
 volumes:
   evomusic_music:
     external: true

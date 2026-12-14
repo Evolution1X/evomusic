@@ -7,20 +7,21 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt || true
+RUN pip install --no-cache-dir -r /app/requirements.txt
 
-COPY app.py features.py db.py discord_rpc.py /app/
+COPY backend/ /app/backend/
 COPY html/ /app/html/
 COPY css/ /app/css/
 COPY js/ /app/js/
-COPY admin.html 404.html manifest.webmanifest sw.js /app/
+COPY 404.html manifest.webmanifest sw.js /app/
 COPY appimages/ /app/appimages/
 
-RUN mkdir -p /app/music /app/.evolution_avatars
+RUN mkdir -p /app/music /app/db /app/.evolution_avatars
 
 EXPOSE 6769
 
 ENV PORT=6769
 ENV MUSIC_ROOT=/app/music
+ENV DB_DIR=/app/db
 
-CMD ["python3", "/app/app.py"]
+CMD ["python3", "-m", "backend.app"]

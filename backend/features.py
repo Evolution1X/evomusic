@@ -7,28 +7,27 @@ Wired up from app.py with:  features.init(app_module)
 """
 from __future__ import annotations
 
-import csv
-import io
 import json
 import os
 import re
 import secrets
+import shutil
 import sqlite3
-import sys
 import threading
 import time
 import uuid
 from collections import defaultdict, deque
 from datetime import timedelta
 from pathlib import Path
+import psutil
 import requests
-from flask import Blueprint, Response, abort, jsonify, request, send_file, session
+from flask import Blueprint, abort, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import db
+from . import db
 
-try:                                    # Discord Rich Presence is optional: the rest of the app works without it.
-    import discord_rpc
+try:
+    from . import discord_rpc
 except Exception:                       # noqa: BLE001 - any import failure means "presence unavailable"
     class _NoDiscordRPC:
         """Stand-in so the settings pane and API keep answering when the module is absent."""
@@ -63,10 +62,6 @@ PREFETCH_AHEAD = int(os.environ.get("PREFETCH_AHEAD", "3"))
 PREFETCH_GAP = float(os.environ.get("PREFETCH_GAP", "20"))
 REC_PLAYLIST = "Recommended for you"
 
-# Admin console (/admin). Override with MUSIFY_ADMIN_PASSWORD in .env if you want a different key.
-ADMIN_PASSWORD = os.environ.get("MUSIFY_ADMIN_PASSWORD", "MusifyMusify2027@Musify")
-_STARTED_AT = time.time()
-
 TRENDING_INTERVAL = int(os.environ.get("TRENDING_INTERVAL", "21600"))   # every 6h by default
 TRENDING_PER_RUN = int(os.environ.get("TRENDING_PER_RUN", "5"))
 TRENDING_PLAYLIST = "Trending Now"   # legacy, no longer written
@@ -74,111 +69,12 @@ TRENDING_QUERIES = ["top trending songs this week", "new viral music hits"]
 
 
 # ---------------------------------------------------------------------------
-# Live activity + job health (the admin Health tab reads all of this)
-#
-# Worker status, failures and rate-limit hits describe *this* process, so they live in
-# memory (bounded ring buffer). The tunable numbers are mirrored in the kv table, so an
-# admin's changes survive a restart — no restart needed to apply them.
-# ---------------------------------------------------------------------------
-RUNTIME_SPECS = {
-    "auto_rec_interval": {"default": AUTO_REC_INTERVAL, "min": 60, "max": 86400,
-                          "label": "Recommendation loop interval", "unit": "seconds"},
-    "auto_rec_per_run": {"default": AUTO_REC_PER_RUN, "min": 0, "max": 50,
-                         "label": "Downloads per recommendation pass", "unit": "songs"},
-    "auto_rec_per_day": {"default": AUTO_REC_PER_DAY, "min": 0, "max": 500,
-                         "label": "Daily download limit per listener", "unit": "songs"},
-    "prefetch_ahead": {"default": PREFETCH_AHEAD, "min": 0, "max": 20,
-                       "label": "Prefetch songs ahead of playback", "unit": "songs"},
-    "trending_interval": {"default": TRENDING_INTERVAL, "min": 300, "max": 604800,
-                          "label": "Trending loop interval", "unit": "seconds"},
-    "trending_per_run": {"default": TRENDING_PER_RUN, "min": 0, "max": 25,
-                         "label": "Trending downloads per run", "unit": "songs"},
-    "auto_art_per_run": {"default": int(os.environ.get("AUTO_ART_PER_RUN", "20")), "min": 0, "max": 100,
-                         "label": "Cover-art lookups per run", "unit": "songs"},
-}
-WORKER_NAMES = ("recommendations", "trending", "artwork", "account_purge")
-_RUNTIME: dict[str, int] = {}
-_HEALTH_LOCK = threading.Lock()
-_HEALTH_EVENTS: deque = deque(maxlen=300)
-_HEALTH_COUNTS: dict[str, int] = {}
-_WORKER_PAUSED: set[str] = set()
-_WORKERS: dict[str, dict] = {
-    name: {"status": "idle", "paused": False, "ticks": 0, "errors": 0, "last": 0.0,
-           "note": "", "error": "", "error_at": 0.0}
-    for name in WORKER_NAMES
-}
-
-
-def rt(key: str) -> int:
-    """Current value of a tunable setting: the admin override, else the env default."""
-    spec = RUNTIME_SPECS.get(key)
-    if not spec: raise KeyError(key)
-    value = _RUNTIME.get(key)
-    return int(spec["default"] if value is None else value)
-
-
-def set_rt(key: str, value) -> int:
-    """Clamp, store and persist one tunable setting. Loops pick it up on their next pass."""
-    spec = RUNTIME_SPECS.get(key)
-    if not spec: raise KeyError(key)
-    try: v = int(value)
-    except (TypeError, ValueError): raise ValueError("That setting needs a whole number.")
-    v = max(int(spec["min"]), min(int(spec["max"]), v))
-    _RUNTIME[key] = v
-    try: db.kv_set("runtime_settings", dict(_RUNTIME))
-    except Exception as e:
-        print(f"[health] could not persist runtime settings: {e}")
-    return v
+AUTO_ART_PER_RUN = int(os.environ.get("AUTO_ART_PER_RUN", "20"))
 
 
 def health_event(kind: str, detail: dict | None = None, ok: bool = True) -> None:
-    """Remember a failed download, a 429 or a worker error for the Health tab."""
-    try:
-        with _HEALTH_LOCK:
-            _HEALTH_COUNTS[kind[:40]] = _HEALTH_COUNTS.get(kind[:40], 0) + 1
-            _HEALTH_EVENTS.appendleft({"at": time.time(), "kind": kind[:40],
-                                       "detail": detail or {}, "ok": bool(ok)})
-    except Exception:
-        pass
-
-
-def worker_beat(name: str, note: str = "") -> None:
-    """Called by a background loop after each pass (and while it sits paused)."""
-    with _HEALTH_LOCK:
-        w = _WORKERS.setdefault(name, {"status": "idle", "paused": False, "ticks": 0, "errors": 0,
-                                      "last": 0.0, "note": "", "error": "", "error_at": 0.0})
-        w["ticks"] += 1
-        w["last"] = time.time()
-        w["note"] = str(note or "")[:160]
-        w["status"] = "paused" if name in _WORKER_PAUSED else "running"
-
-
-def worker_error(name: str, err) -> None:
-    with _HEALTH_LOCK:
-        w = _WORKERS.setdefault(name, {"status": "idle", "paused": False, "ticks": 0, "errors": 0,
-                                      "last": 0.0, "note": "", "error": "", "error_at": 0.0})
-        w["errors"] += 1
-        w["last"] = time.time()
-        w["status"] = "error"
-        w["error"] = str(err)[:200]
-        w["error_at"] = time.time()
-
-
-def worker_paused(name: str) -> bool:
-    with _HEALTH_LOCK:
-        return name in _WORKER_PAUSED
-
-
-def set_worker_paused(name: str, paused: bool) -> bool:
-    if name not in WORKER_NAMES: raise KeyError(name)
-    with _HEALTH_LOCK:
-        if paused: _WORKER_PAUSED.add(name)
-        else: _WORKER_PAUSED.discard(name)
-        w = _WORKERS.get(name)
-        if w:
-            w["paused"] = paused
-            w["status"] = "paused" if paused else ("error" if w.get("error") else "running")
-    return paused
+    if not ok:
+        print(f"[{kind}] {detail or {}}")
 
 
 def set_now_playing(title: str, artist: str) -> None:
@@ -275,33 +171,36 @@ RULES = [
     ("/api/spotify/search", 30, 60), ("/api/spotify/song", 6, 60),
     ("/api/search/local", 120, 60), ("/api/lyrics/search", 30, 60),
     ("/api/recent/delete", 60, 60),
-    ("/api/admin/login", 10, 60), ("/api/admin/", 180, 60),
+    ("/api/status", 60, 60),
     ("/api/account/", 10, 60), ("/api/me/", 20, 60), ("/api/", 240, 60),
 ]
-PUBLIC = {"/api/config"}
+PUBLIC = {"/api/config", "/api/status"}
 _RECOVERY_PATHS = ("/api/account/reactivate", "/api/account/restore")
 # Reachable even while banned: the player polls this to show (and later hide) the lockout screen.
 _BAN_EXEMPT = {"/api/me/status"}
 _hits: dict[tuple, deque] = defaultdict(deque)
 _rl_lock = threading.Lock()
+_traffic_counts: dict[int, int] = defaultdict(int)
+_traffic_lock = threading.Lock()
 
 @bp.before_app_request
 def _gate():
     p = request.path
+    if p != "/api/status":
+        hour = int(time.time() // 3600) * 3600
+        with _traffic_lock:
+            _traffic_counts[hour] += 1
     if not p.startswith("/api/"): return None
-
-    # Admin endpoints authenticate with their own password session, not a listener account.
-    is_admin = p.startswith("/api/admin/")
 
     # Inactive accounts are locked out everywhere except the endpoints that can bring them back.
     uid = session.get("uid")
-    if uid and not is_admin and p not in PUBLIC and not p.startswith("/api/auth/") and not p.startswith(_RECOVERY_PATHS):
+    if uid and p not in PUBLIC and not p.startswith("/api/auth/") and not p.startswith(_RECOVERY_PATHS):
         row = db.one("SELECT status FROM users WHERE id=?", (uid,))
         if row and row["status"] == "banned":
             # A ban keeps the session cookie on purpose: the player polls /api/me/status to raise
             # its "account terminated" screen, and lifting the ban takes effect without a new login.
             if p not in _BAN_EXEMPT:
-                return jsonify(error="Your account has been terminated by an administrator.",
+                return jsonify(error="This account is currently unavailable.",
                                account_status="banned", terminated=True), 403
         elif row and row["status"] in ("deactivated", "deleted"):
             session.clear()
@@ -311,7 +210,7 @@ def _gate():
             session.clear()
 
     # Browsing uses a private guest session; saved likes require a registered account.
-    if AUTH_ENABLED and not is_admin and p not in PUBLIC and not p.startswith("/api/auth/") and not p.startswith(_RECOVERY_PATHS):
+    if AUTH_ENABLED and p not in PUBLIC and not p.startswith("/api/auth/") and not p.startswith(_RECOVERY_PATHS):
         _ensure_guest_session()
 
     uid = session.get("uid")
@@ -343,6 +242,78 @@ def _gate():
 @bp.get("/api/config")
 def api_config():
     return jsonify(auth_enabled=True, methods=["username_password"])
+
+@bp.get("/api/status")
+def api_status():
+    now = time.time()
+    process = psutil.Process(os.getpid())
+    ram = psutil.virtual_memory()
+    music_storage = psutil.disk_usage(str(A.MUSIC_ROOT))
+    database_storage = psutil.disk_usage(str(A.DB_DIR))
+    current_hour = int(now // 3600) * 3600
+    start_hour = current_hour - 167 * 3600
+    metrics_by_hour = {
+        row["hour"]: row for row in db.q(
+            "SELECT hour,requests,uptime_seconds FROM status_metrics WHERE hour>=?",
+            (start_hour,),
+        )
+    }
+    plays_by_hour = {
+        row["hour"]: row["total"] for row in db.q(
+            "SELECT CAST(listened_at/3600 AS INTEGER)*3600 AS hour,COUNT(*) AS total "
+            "FROM plays WHERE listened_at>=? GROUP BY hour",
+            (start_hour,),
+        )
+    }
+    active_by_hour = {
+        row["hour"]: row["total"] for row in db.q(
+            "SELECT hour,COUNT(DISTINCT user_id) AS total FROM ("
+            "SELECT CAST(at/3600 AS INTEGER)*3600 AS hour,user_id FROM events WHERE at>=? "
+            "UNION SELECT CAST(listened_at/3600 AS INTEGER)*3600 AS hour,user_id "
+            "FROM plays WHERE listened_at>=?) GROUP BY hour",
+            (start_hour, start_hour),
+        )
+    }
+    history = []
+    with _traffic_lock:
+        pending_traffic = dict(_traffic_counts)
+    for offset in range(168):
+        hour = start_hour + offset * 3600
+        metric = metrics_by_hour.get(hour)
+        requests = metric["requests"] if metric else 0
+        if hour in pending_traffic:
+            requests += pending_traffic[hour]
+        history.append({
+            "hour": hour,
+            "requests": requests if metric or hour in pending_traffic else None,
+            "plays": plays_by_hour.get(hour, 0),
+            "active_users": active_by_hour.get(hour, 0),
+            "uptime_seconds": metric["uptime_seconds"] if metric else None,
+        })
+    response = jsonify(
+        status="operational",
+        uptime_seconds=int(time.monotonic() - A.STARTED_AT),
+        process_memory_mb=round(process.memory_info().rss / (1024 * 1024), 1),
+        ram_total_bytes=ram.total,
+        ram_used_bytes=ram.used,
+        music_storage_total_bytes=music_storage.total,
+        music_storage_used_bytes=music_storage.used,
+        database_storage_total_bytes=database_storage.total,
+        database_storage_used_bytes=database_storage.used,
+        active_accounts=db.one(
+            "SELECT COUNT(*) c FROM users WHERE provider!='guest' AND status='active'"
+        )["c"],
+        listeners_last_5m=db.one(
+            "SELECT COUNT(DISTINCT p.user_id) c FROM plays p JOIN users u ON u.id=p.user_id"
+            " WHERE p.listened_at>=? AND u.status='active'",
+            (now - 5 * 60,),
+        )["c"],
+        library_tracks=db.one("SELECT COUNT(*) c FROM songs WHERE present=1")["c"],
+        history=history,
+        updated_at=now,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 def _merge_guest_into(guest_uid: str, real_uid: str):
     """Keep the guest's library and history when they create or enter an account."""
@@ -397,7 +368,7 @@ def auth_login():
     if not row or not row["password_hash"] or not check_password_hash(row["password_hash"], password):
         return jsonify(error="Invalid username or password."), 401
     if row["status"] == "banned":
-        return jsonify(error="Your account has been terminated by an administrator.",
+        return jsonify(error="This account is currently unavailable.",
                        account_status="banned", terminated=True), 403
     if row["status"] in ("deactivated", "deleted"):
         return jsonify(error="This account is no longer active."), 403
@@ -431,8 +402,8 @@ def api_me():
 def api_me_status():
     """Live account state for the player. Polled every 15s while the app is open.
 
-    Exempt from the ban gate so the terminated screen can be raised, and lowered again the
-    moment an administrator re-activates the account — the browser keeps its cookie throughout.
+    Exempt from the ban gate so the terminated screen can be raised, and lowered again if
+    the account is restored — the browser keeps its cookie throughout.
     """
     uid = session.get("uid")
     row = db.one("SELECT status FROM users WHERE id=?", (uid,)) if uid else None
@@ -441,7 +412,7 @@ def api_me_status():
     status = row["status"] or "active"
     banned = status == "banned"
     return jsonify(logged_in=True, status=status, terminated=banned,
-                   message="Your account has been terminated by an administrator." if banned else "")
+                   message="This account is currently unavailable." if banned else "")
 
 @bp.get("/api/me/discord")
 def api_discord_status():
@@ -656,25 +627,18 @@ def api_account_restore():
 def _purge_loop():
     """Permanently erases accounts whose 14-day delete grace period has passed."""
     while True:
-        if worker_paused("account_purge"):
-            worker_beat("account_purge", "paused")
-        else:
-            try:
-                cutoff = time.time() - PURGE_AFTER
-                purged = 0
-                for r in db.q("SELECT id FROM users WHERE status='deleted' AND deleted_at IS NOT NULL AND deleted_at<?", (cutoff,)):
-                    uid = r["id"]
-                    db.run("DELETE FROM users WHERE id=?", (uid,))   # cascades playlists/plays/events/tokens
-                    if AVATAR_DIR:
-                        for f in AVATAR_DIR.glob(f"{uid}.*"):
-                            try: f.unlink()
-                            except OSError: pass
-                    purged += 1
-                    print(f"[account] permanently purged {uid} (14-day grace period ended).")
-                worker_beat("account_purge", f"{purged} account(s) purged")
-            except Exception as e:
-                print(f"[account] purge loop error: {e}")
-                worker_error("account_purge", e)
+        try:
+            cutoff = time.time() - PURGE_AFTER
+            for r in db.q("SELECT id FROM users WHERE status='deleted' AND deleted_at IS NOT NULL AND deleted_at<?", (cutoff,)):
+                uid = r["id"]
+                db.run("DELETE FROM users WHERE id=?", (uid,))
+                if AVATAR_DIR:
+                    for f in AVATAR_DIR.glob(f"{uid}.*"):
+                        try: f.unlink()
+                        except OSError: pass
+                print(f"[account] permanently purged {uid} (14-day grace period ended).")
+        except Exception as e:
+            print(f"[account] purge loop error: {e}")
         time.sleep(3600)
 
 # ---------------------------------------------------------------------------
@@ -1254,7 +1218,7 @@ def _rec_worker(uid: str, job: str | None, limit: int, manual: bool):
         if not A.YTDLP_OK: upd(status="error", message="yt-dlp is not installed."); return
         u = _user(uid); today = time.strftime("%Y-%m-%d")
         count = u["rec_count"] if u["rec_day"] == today else 0
-        left = rt("auto_rec_per_day") - count
+        left = AUTO_REC_PER_DAY - count
         if left <= 0: upd(status="done", message="Daily download limit reached — more tomorrow."); return
         upd(status="running", message="Finding songs you'll like…")
         recs = get_recs(uid, force=manual)
@@ -1297,7 +1261,7 @@ def prefetch_for_user(uid: str, ahead: int | None = None) -> None:
         if now - _prefetch_at.get(uid, 0) < PREFETCH_GAP: return
         _prefetch_at[uid] = now
     threading.Thread(target=_rec_worker,
-                     args=(uid, None, ahead if ahead is not None else rt("prefetch_ahead"), False),
+                     args=(uid, None, ahead if ahead is not None else PREFETCH_AHEAD, False),
                      daemon=True).start()
 
 
@@ -1312,19 +1276,13 @@ def _auto_loop():
     """Every active listener gets the full recommendation shelf downloaded automatically."""
     time.sleep(90)
     while True:
-        if worker_paused("recommendations"):
-            worker_beat("recommendations", "paused")
-        else:
-            try:
-                rows = db.q("SELECT id FROM users WHERE status='active'")
-                for r in rows:
-                    if worker_paused("recommendations"): break
-                    _rec_worker(r["id"], None, rt("auto_rec_per_run"), False)
-                worker_beat("recommendations", f"{len(rows)} active listener(s)")
-            except Exception as e:
-                print(f"[recs] auto loop error: {e}")
-                worker_error("recommendations", e)
-        time.sleep(max(60, rt("auto_rec_interval")))
+        try:
+            rows = db.q("SELECT id FROM users WHERE status='active'")
+            for r in rows:
+                _rec_worker(r["id"], None, AUTO_REC_PER_RUN, False)
+        except Exception as e:
+            print(f"[recs] auto loop error: {e}")
+        time.sleep(max(60, AUTO_REC_INTERVAL))
 
 # ---------------------------------------------------------------------------
 # Trending — songs hot right now get pulled in automatically, no user action needed
@@ -1371,7 +1329,7 @@ def _trending_worker():
         if not A.YTDLP_OK: return
         owned = A._get_existing_signatures()
         got = 0
-        per_run = max(1, rt("trending_per_run"))
+        per_run = max(1, TRENDING_PER_RUN)
         for query in TRENDING_QUERIES:
             if got >= per_run: break
             try: results = A._search_songs(query, per_run)
@@ -1398,633 +1356,11 @@ def _trending_worker():
 def _trending_loop():
     time.sleep(60)
     while True:
-        if worker_paused("trending"):
-            worker_beat("trending", "paused")
-        else:
-            try:
-                _trending_worker()
-                worker_beat("trending")
-            except Exception as e:
-                print(f"[trending] loop error: {e}")
-                worker_error("trending", e)
-        time.sleep(max(300, rt("trending_interval")))
-
-# ---------------------------------------------------------------------------
-# Admin console — /admin (password in MUSIFY_ADMIN_PASSWORD, default below)
-# ---------------------------------------------------------------------------
-def _admin_ok() -> bool:
-    return bool(session.get("admin"))
-
-def _admin_guard():
-    if not _admin_ok(): return jsonify(error="Admin login required."), 401
-    return None
-
-
-def _audit(action: str, target: str = "", detail: dict | None = None, ok: bool = True) -> None:
-    """Every console write lands in admin_audit_log so the Audit Log tab can show it."""
-    db.audit(action, target=target, detail=detail or {}, actor="console",
-             ip=(request.remote_addr or ""), ok=ok)
-
-
-def _admin_label(uid: str) -> str:
-    """A human name for the audit trail, captured before a delete wipes the row."""
-    r = db.one("SELECT name, username, email FROM users WHERE id=?", (uid,))
-    if not r: return uid
-    return r["name"] or r["username"] or r["email"] or uid
-
-
-_USER_STATUS_ACTIONS = {"ban": "banned", "unban": "active", "activate": "active", "deactivate": "deactivated"}
-_USER_ACTIONS = (*_USER_STATUS_ACTIONS, "delete", "reset")
-
-
-def _apply_user_action(uid: str, action: str) -> dict | None:
-    """Run one lifecycle action on one account. None means the account no longer exists."""
-    if action not in _USER_ACTIONS:
-        raise ValueError("Unknown action.")
-    if not db.one("SELECT id FROM users WHERE id=?", (uid,)):
-        return None
-    if action in _USER_STATUS_ACTIONS:
-        status = _USER_STATUS_ACTIONS[action]
-        db.run("UPDATE users SET status=? WHERE id=?", (status, uid))
-        return {"status": status}
-    if action == "delete":
-        for old in AVATAR_DIR.glob(f"{uid}.*"):
-            try: old.unlink()
-            except OSError: pass
-        db.run("DELETE FROM users WHERE id=?", (uid,))
-        _reco.pop(uid, None)
-        return {"deleted": True}
-    db.run("DELETE FROM rec_seen WHERE user_id=?", (uid,))
-    db.run("DELETE FROM events WHERE user_id=? AND kind='search'", (uid,))
-    _reco.pop(uid, None)
-    return {"reset": True}
-
-@bp.get("/admin")
-def admin_page():
-    page = Path(__file__).parent / "admin.html"
-    if not page.is_file(): return "<h1>Admin console not installed</h1>", 404
-    return send_file(page)
-
-@bp.get("/api/admin/session")
-def admin_session():
-    return jsonify(logged_in=_admin_ok())
-
-@bp.post("/api/admin/login")
-def admin_login():
-    d = request.get_json(silent=True) or {}
-    given = str(d.get("password") or "")
-    if not secrets.compare_digest(given, ADMIN_PASSWORD):
-        time.sleep(0.5)
-        return jsonify(error="Wrong password."), 401
-    session["admin"] = True; session.permanent = True
-    return jsonify(ok=True)
-
-@bp.post("/api/admin/logout")
-def admin_logout():
-    session.pop("admin", None)
-    return jsonify(ok=True)
-
-def _dir_size(path: Path) -> tuple[int, int]:
-    total = files = 0
-    try:
-        for root, _dirs, names in os.walk(path):
-            for n in names:
-                try:
-                    total += os.path.getsize(os.path.join(root, n)); files += 1
-                except OSError:
-                    pass
-    except OSError:
-        pass
-    return total, files
-
-@bp.get("/api/admin/stats")
-def admin_stats():
-    g = _admin_guard()
-    if g: return g
-    import psutil
-    counts = {r["status"]: r["c"] for r in db.q("SELECT COALESCE(status,'active') status, COUNT(*) c FROM users GROUP BY status")}
-    total = sum(counts.values())
-    plays = dict(db.one("SELECT COUNT(*) n, COALESCE(SUM(seconds),0) secs FROM plays"))
-    today = dict(db.one("SELECT COUNT(*) n FROM plays WHERE listened_at>?", (time.time() - 86400,)))
-    lib = dict(db.one("SELECT COUNT(*) n, COALESCE(SUM(duration),0) secs FROM songs WHERE present=1"))
-    music_bytes, music_files = _dir_size(A.MUSIC_ROOT)
-    avatar_bytes, _ = _dir_size(AVATAR_DIR) if AVATAR_DIR else (0, 0)
-    db_file = Path(db.PATH) if db.PATH else None
-    db_bytes = sum((p.stat().st_size for p in (db_file, Path(str(db_file) + "-wal"), Path(str(db_file) + "-shm")) if p and p.exists()), 0) if db_file else 0
-    try: disk = psutil.disk_usage(str(A.DATA_ROOT))
-    except OSError: disk = None
-    vm = psutil.virtual_memory()
-    proc = psutil.Process()
-    try: proc.cpu_percent(None)
-    except Exception: pass
-    time.sleep(0.15)
-    try: proc_cpu = proc.cpu_percent(None)
-    except Exception: proc_cpu = 0.0
-    lat = []
-    for _ in range(12):
-        t0 = time.perf_counter(); db.one("SELECT COUNT(*) c FROM songs WHERE present=1"); lat.append((time.perf_counter() - t0) * 1000)
-    ev = dict(db.one("SELECT (SELECT COUNT(*) FROM events WHERE kind='search') searches,"
-                     " (SELECT COUNT(*) FROM events WHERE kind='search' AND at>?) searches_24h,"
-                     " (SELECT COUNT(*) FROM events) events", (time.time() - 86400,)))
-    return jsonify(
-        users={"total": total, "active": counts.get("active", 0), "banned": counts.get("banned", 0),
-               "deactivated": counts.get("deactivated", 0), "deleted": counts.get("deleted", 0),
-               "onboarded": db.one("SELECT COUNT(*) c FROM users WHERE onboarded=1")["c"],
-               "new_7d": db.one("SELECT COUNT(*) c FROM users WHERE created>?", (time.time() - 7 * 86400,))["c"]},
-        plays={"total": plays["n"], "hours": round((plays["secs"] or 0) / 3600, 1), "last_24h": today["n"]},
-        library={"tracks": lib["n"], "hours": round((lib["secs"] or 0) / 3600, 1)},
-        storage={"music_bytes": music_bytes, "music_files": music_files, "db_bytes": db_bytes,
-                 "avatar_bytes": avatar_bytes, "free_bytes": disk.free if disk else None,
-                 "total_bytes": disk.total if disk else None},
-        server={"cpu": psutil.cpu_percent(interval=0.2), "proc_cpu": proc_cpu,
-                "ram_used": vm.used, "ram_total": vm.total, "ram_percent": vm.percent,
-                "proc_rss": proc.memory_info().rss, "uptime": int(time.time() - _STARTED_AT),
-                "latency_ms": round(sum(lat) / len(lat), 3), "platform": sys.platform},
-        activity={"searches": ev["searches"], "searches_24h": ev["searches_24h"], "events": ev["events"]})
-
-def _admin_user_where() -> tuple[str, list, dict]:
-    """The WHERE clause shared by the users table, the CSV export and anything else filtered."""
-    q = (request.args.get("q") or "").strip().lower()[:80]
-    status = (request.args.get("status") or "").strip().lower()
-    if status not in ("active", "banned", "deactivated", "deleted"):
-        status = ""
-    where, args = [], []
-    if q:
-        like = f"%{q}%"
-        where.append("(lower(COALESCE(u.name,'')) LIKE ? OR lower(COALESCE(u.username,'')) LIKE ?"
-                     " OR lower(COALESCE(u.email,'')) LIKE ? OR lower(u.id) LIKE ?)")
-        args += [like, like, like, like]
-    if status:
-        where.append("COALESCE(u.status,'active')=?")
-        args.append(status)
-    return ((" WHERE " + " AND ".join(where)) if where else ""), args, {"q": q, "status": status}
-
-
-_USER_SELECT = ("SELECT u.id, u.name, u.username, u.email, u.provider, COALESCE(u.status,'active') status,"
-                " u.created, u.last_login, u.onboarded, u.rec_day, u.rec_count, u.prefs,"
-                " (SELECT COUNT(*) FROM plays p WHERE p.user_id=u.id) plays,"
-                " (SELECT COALESCE(SUM(seconds),0) FROM plays p WHERE p.user_id=u.id) seconds,"
-                " (SELECT COUNT(*) FROM playlists l WHERE l.user_id=u.id) playlists"
-                " FROM users u")
-
-
-def _page_args(default_size: int = 25) -> tuple[int, int]:
-    try: page = max(1, int(request.args.get("page") or 1))
-    except (TypeError, ValueError): page = 1
-    try: per_page = max(5, min(200, int(request.args.get("per_page") or default_size)))
-    except (TypeError, ValueError): per_page = default_size
-    return page, per_page
-
-
-def _user_row(r) -> dict:
-    d = dict(r)
-    try: d["artists"] = (json.loads(d.get("prefs") or "{}") or {}).get("artists") or []
-    except Exception: d["artists"] = []
-    d.pop("prefs", None)
-    today = time.strftime("%Y-%m-%d")
-    d["downloads_today"] = int(d.get("rec_count") or 0) if (d.pop("rec_day", "") or "") == today else 0
-    d.pop("rec_count", None)
-    return d
-
-
-def _iso(ts) -> str:
-    try: return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(ts))) if ts else ""
-    except (TypeError, ValueError): return ""
-
-
-def _csv_safe(v) -> str:
-    """Stop a spreadsheet from running a name like `=cmd()` as a formula."""
-    s = "" if v is None else str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
-
-
-@bp.get("/api/admin/users")
-def admin_users():
-    """One page of accounts, filtered and paginated in SQL (not in the browser)."""
-    g = _admin_guard()
-    if g: return g
-    where, args, filters = _admin_user_where()
-    page, per_page = _page_args()
-    total = db.one(f"SELECT COUNT(*) c FROM users u{where}", tuple(args))["c"]
-    pages = max(1, (total + per_page - 1) // per_page)
-    page = min(page, pages)
-    rows = db.q(f"{_USER_SELECT}{where} ORDER BY u.created DESC LIMIT ? OFFSET ?",
-                tuple(args) + (per_page, (page - 1) * per_page))
-    counts = {r["status"]: r["c"] for r in
-              db.q("SELECT COALESCE(status,'active') status, COUNT(*) c FROM users GROUP BY status")}
-    return jsonify(users=[_user_row(r) for r in rows], total=total, page=page, per_page=per_page,
-                   pages=pages, counts=counts, download_limit=rt("auto_rec_per_day"), filters=filters)
-
-
-@bp.get("/api/admin/users.csv")
-def admin_users_csv():
-    """Export every account the current filters match — not just the visible page."""
-    g = _admin_guard()
-    if g: return g
-    where, args, filters = _admin_user_where()
-    rows = db.q(f"{_USER_SELECT}{where} ORDER BY u.created DESC LIMIT 20000", tuple(args))
-    buf = io.StringIO()
-    w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["id", "name", "username", "email", "provider", "status", "plays", "seconds",
-                "playlists", "joined", "last_login", "onboarded", "downloads_today"])
-    for r in rows:
-        d = _user_row(r)
-        w.writerow([_csv_safe(d.get(k)) for k in ("id", "name", "username", "email", "provider", "status")]
-                   + [d["plays"], round(float(d["seconds"] or 0), 1), d["playlists"],
-                      _iso(d.get("created")), _iso(d.get("last_login")),
-                      1 if d["onboarded"] else 0, d["downloads_today"]])
-    _audit("export_csv", "users", {"rows": len(rows), **filters})
-    resp = Response(buf.getvalue(), mimetype="text/csv")
-    resp.headers["Content-Disposition"] = f'attachment; filename="musify-users-{time.strftime("%Y%m%d-%H%M")}.csv"'
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
-
-
-@bp.post("/api/admin/users/bulk")
-def admin_users_bulk():
-    """Apply one lifecycle action to every checked account, then log it once."""
-    g = _admin_guard()
-    if g: return g
-    d = request.get_json(silent=True) or {}
-    action = str(d.get("action") or "").strip().lower()
-    raw = d.get("ids") if isinstance(d.get("ids"), list) else []
-    ids = [str(x).strip() for x in raw if isinstance(x, (str, int)) and str(x).strip()][:500]
-    if action not in _USER_ACTIONS:
-        return jsonify(error="Pick a bulk action first."), 400
-    if not ids:
-        return jsonify(error="Select at least one account."), 400
-    changed, missing, labels = [], [], {}
-    for uid in dict.fromkeys(ids):
-        label = _admin_label(uid)
-        try: res = _apply_user_action(uid, action)
-        except ValueError: res = None
-        if res is None:
-            missing.append(uid)
-        else:
-            changed.append(uid); labels[uid] = label
-    _audit("bulk_" + action, ", ".join(changed)[:200],
-           {"count": len(changed), "ids": changed[:200], "labels": dict(list(labels.items())[:50]),
-            "missing": missing[:50]})
-    done = {"ban": "banned", "unban": "unbanned", "activate": "activated",
-            "deactivate": "deactivated", "delete": "deleted", "reset": "reset"}[action]
-    return jsonify(ok=True, action=action, affected=len(changed), ids=changed, missing=missing,
-                   message=f"{len(changed)} account(s) {done}." +
-                           (f" {len(missing)} were already gone." if missing else ""))
-
-
-@bp.get("/api/admin/users/<uid>")
-def admin_user_detail(uid):
-    """Everything the console's detail modal shows for one account."""
-    g = _admin_guard()
-    if g: return g
-    r = db.one("SELECT * FROM users WHERE id=?", (uid,))
-    if not r: return jsonify(error="That user no longer exists."), 404
-    d = dict(r)
-    try: prefs = json.loads(d.pop("prefs", None) or "{}") or {}
-    except Exception: prefs = {}
-    today = time.strftime("%Y-%m-%d")
-    used = int(d.get("rec_count") or 0) if (d.get("rec_day") or "") == today else 0
-    top = [dict(x) for x in db.q(
-        "SELECT COALESCE(NULLIF(TRIM(title),''), NULLIF(path,''), 'Unknown song') title,"
-        " COALESCE(NULLIF(TRIM(artist),''), 'Unknown artist') artist,"
-        " COUNT(*) plays, COALESCE(SUM(seconds),0) seconds, MAX(listened_at) last_at"
-        " FROM plays WHERE user_id=? GROUP BY 1, 2 ORDER BY plays DESC, seconds DESC LIMIT 10", (uid,))]
-    playlists = [dict(x) for x in db.q(
-        "SELECT l.id, l.name, COALESCE(l.icon,'queue_music') icon, l.created,"
-        " COALESCE(l.public,1) public, l.share_id,"
-        " (SELECT COUNT(*) FROM playlist_tracks t WHERE t.playlist_id=l.id) tracks"
-        " FROM playlists l WHERE l.user_id=? ORDER BY l.created DESC LIMIT 40", (uid,))]
-    totals = dict(db.one("SELECT COUNT(*) plays, COALESCE(SUM(seconds),0) seconds,"
-                         " COALESCE(SUM(completed),0) completed FROM plays WHERE user_id=?", (uid,)))
-    return jsonify(
-        user={"id": d["id"], "name": d.get("name") or "", "username": d.get("username") or "",
-              "email": d.get("email") or "", "picture": d.get("picture") or "",
-              "provider": d.get("provider") or "", "status": d.get("status") or "active",
-              "created": d.get("created"), "last_login": d.get("last_login"),
-              "onboarded": bool(d.get("onboarded"))},
-        prefs={"artists": prefs.get("artists") or [], "languages": prefs.get("languages") or [],
-               "genres": prefs.get("genres") or []},
-        counts={"plays": totals["plays"], "seconds": round(float(totals["seconds"] or 0), 1),
-                "completed": totals["completed"],
-                "likes": db.one("SELECT COUNT(*) c FROM likes WHERE user_id=?", (uid,))["c"],
-                "playlists": len(playlists),
-                "events": db.one("SELECT COUNT(*) c FROM events WHERE user_id=?", (uid,))["c"]},
-        quota={"day": today, "used": used, "limit": rt("auto_rec_per_day"),
-               "remaining": max(0, rt("auto_rec_per_day") - used)},
-        top_songs=top, playlists=playlists)
-
-
-@bp.get("/api/admin/audit")
-def admin_audit():
-    """The Audit Log tab: newest first, filterable by free text and by action."""
-    g = _admin_guard()
-    if g: return g
-    q = (request.args.get("q") or "").strip().lower()[:80]
-    action = (request.args.get("action") or "").strip()[:60]
-    page, per_page = _page_args(50)
-    where, args = [], []
-    if q:
-        like = f"%{q}%"
-        where.append("(lower(action) LIKE ? OR lower(COALESCE(target,'')) LIKE ?"
-                     " OR lower(COALESCE(detail,'')) LIKE ? OR lower(COALESCE(ip,'')) LIKE ?)")
-        args += [like, like, like, like]
-    if action:
-        where.append("action=?")
-        args.append(action)
-    w = (" WHERE " + " AND ".join(where)) if where else ""
-    total = db.one(f"SELECT COUNT(*) c FROM admin_audit_log{w}", tuple(args))["c"]
-    pages = max(1, (total + per_page - 1) // per_page)
-    page = min(page, pages)
-    rows = db.q(f"SELECT * FROM admin_audit_log{w} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",
-                tuple(args) + (per_page, (page - 1) * per_page))
-    out = []
-    for r in rows:
-        d = dict(r)
-        try: d["detail"] = json.loads(d.get("detail") or "{}")
-        except Exception: d["detail"] = {}
-        out.append(d)
-    actions = [{"action": r["action"], "count": r["c"]} for r in
-               db.q("SELECT action, COUNT(*) c FROM admin_audit_log GROUP BY action ORDER BY c DESC LIMIT 40")]
-    return jsonify(entries=out, total=total, page=page, per_page=per_page, pages=pages,
-                   actions=actions, filters={"q": q, "action": action})
-
-
-@bp.post("/api/admin/users/<uid>/<action>")
-def admin_user_action(uid, action):
-    g = _admin_guard()
-    if g: return g
-    label = _admin_label(uid)
-    try: res = _apply_user_action(uid, action)
-    except ValueError as e:
-        return jsonify(error=str(e)), 400
-    if res is None:
-        _audit(action, uid, {"error": "not found"}, ok=False)
-        return jsonify(error="That user no longer exists."), 404
-    _audit(action, uid, {"label": label, **res})
-    return jsonify(ok=True, **res)
-
-@bp.post("/api/admin/maintenance")
-def admin_maintenance():
-    g = _admin_guard()
-    if g: return g
-    action = (request.get_json(silent=True) or {}).get("action")
-    if action == "scan":
-        A.scan_in_background(); _audit("maintenance_scan", "library", {})
-        return jsonify(ok=True, message="Library rescan started.")
-    if action == "cache":
-        A._search_cache.clear(); A._search_plan_cache.clear(); _reco.clear()
-        _audit("maintenance_cache", "server", {})
-        return jsonify(ok=True, message="Search and recommendation caches cleared.")
-    if action == "vacuum":
-        db.run("VACUUM"); _audit("maintenance_vacuum", "database", {})
-        return jsonify(ok=True, message="Database vacuumed.")
-    return jsonify(error="Unknown action."), 400
-
-
-# ---------------------------------------------------------------------------
-# Admin · Library manager — search, duplicate detection, delete, re-fetch
-# ---------------------------------------------------------------------------
-def _song_sig(title, name, artist) -> str:
-    """A stable 'artist|title' signature, used to spot the same song twice."""
-    t = _norm((title or "").strip() or Path(str(name or "")).stem)
-    a = _norm((artist or "").strip())
-    return f"{a}|{t}"
-
-
-def _song_file(rel: str) -> Path | None:
-    """Resolve a library path safely; None when it is outside the root or missing."""
-    if not rel: return None
-    try: p = A.resolve(rel)
-    except Exception: return None
-    try: return p if p.is_file() else None
-    except OSError: return None
-
-
-def _song_sigs() -> dict[str, int]:
-    sigs: dict[str, int] = {}
-    for r in db.q("SELECT title, name, artist FROM songs WHERE present=1"):
-        sig = _song_sig(r["title"], r["name"], r["artist"])
-        sigs[sig] = sigs.get(sig, 0) + 1
-    return sigs
-
-
-def _song_row(r, sigs: dict | None = None) -> dict:
-    d = dict(r)
-    p = _song_file(d.get("path") or "")
-    d["exists"] = bool(p)
-    try: d["size"] = p.stat().st_size if p else 0
-    except OSError: d["size"] = 0
-    d["sig"] = _song_sig(d.get("title"), d.get("name"), d.get("artist"))
-    if sigs is not None: d["dupes"] = sigs.get(d["sig"], 0)
-    return d
-
-
-@bp.get("/api/admin/library")
-def admin_library():
-    """Search the library, filtered server-side (all / dupes / missing / no cover)."""
-    g = _admin_guard()
-    if g: return g
-    q = (request.args.get("q") or "").strip().lower()[:80]
-    flt = (request.args.get("filter") or "all").strip().lower()
-    if flt not in ("all", "dupes", "missing", "nocover"): flt = "all"
-    page, per_page = _page_args(25)
-    sigs = _song_sigs()
-    where, args = [], []
-    if q:
-        like = f"%{q}%"
-        where.append("(lower(COALESCE(title,'')) LIKE ? OR lower(COALESCE(artist,'')) LIKE ?"
-                     " OR lower(COALESCE(album,'')) LIKE ? OR lower(path) LIKE ?)")
-        args += [like, like, like, like]
-    if flt == "missing":
-        where.append("present=0")
-    elif flt == "nocover":
-        where.append("present=1 AND COALESCE(has_cover,0)=0")
-    w = (" WHERE " + " AND ".join(where)) if where else ""
-    if flt == "dupes":
-        rows = [r for r in db.q(f"SELECT * FROM songs{w} ORDER BY lower(COALESCE(title,'')), id", tuple(args))
-                if sigs.get(_song_sig(r["title"], r["name"], r["artist"]), 0) > 1]
-        total = len(rows)
-        pages = max(1, (total + per_page - 1) // per_page)
-        page = min(page, pages)
-        rows = rows[(page - 1) * per_page: page * per_page]
-    else:
-        total = db.one(f"SELECT COUNT(*) c FROM songs{w}", tuple(args))["c"]
-        pages = max(1, (total + per_page - 1) // per_page)
-        page = min(page, pages)
-        rows = db.q(f"SELECT * FROM songs{w} ORDER BY lower(COALESCE(title,'')), id LIMIT ? OFFSET ?",
-                    tuple(args) + (per_page, (page - 1) * per_page))
-    counts = dict(db.one(
-        "SELECT COUNT(*) total, COALESCE(SUM(present=1),0) present, COALESCE(SUM(present=0),0) missing,"
-        " COALESCE(SUM(present=1 AND COALESCE(has_cover,0)=0),0) nocover FROM songs"))
-    counts["dupes"] = sum(c for c in sigs.values() if c > 1)
-    return jsonify(tracks=[_song_row(r, sigs) for r in rows], total=total, page=page, per_page=per_page,
-                   pages=pages, counts=counts, filters={"q": q, "filter": flt})
-
-
-@bp.get("/api/admin/library/duplicates")
-def admin_library_duplicates():
-    """Every signature that appears more than once, biggest files first (the suggested keep)."""
-    g = _admin_guard()
-    if g: return g
-    groups: dict[str, list[dict]] = {}
-    for r in db.q("SELECT * FROM songs WHERE present=1"):
-        row = _song_row(r)
-        groups.setdefault(row["sig"], []).append(row)
-    out = []
-    for sig, tracks in groups.items():
-        if len(tracks) < 2: continue
-        tracks.sort(key=lambda t: (-(t.get("size") or 0), t["path"]))
-        out.append({"key": sig, "title": tracks[0].get("title") or tracks[0].get("name"),
-                    "artist": tracks[0].get("artist") or "", "count": len(tracks), "tracks": tracks})
-    out.sort(key=lambda g: (-g["count"], (g["title"] or "").lower()))
-    return jsonify(groups=out[:200], total=len(out),
-                   redundant_bytes=sum((t.get("size") or 0) for g in out for t in g["tracks"][1:]))
-
-
-@bp.post("/api/admin/library/delete")
-def admin_library_delete():
-    """Drop a track from the database and (optionally) from disk, cleaning up every reference."""
-    g = _admin_guard()
-    if g: return g
-    d = request.get_json(silent=True) or {}
-    rel = str(d.get("path") or "").replace("\\", "/").strip().lstrip("/")
-    if not rel: return jsonify(error="Pick a track first."), 400
-    delete_file = bool(d.get("delete_file"))
-    row = db.one("SELECT * FROM songs WHERE path=?", (rel,))
-    p = _song_file(rel)
-    if not row and not p:
-        return jsonify(error="That track is no longer in the library."), 404
-    if delete_file and not p:
-        return jsonify(error="The audio file is already missing — clear the database row instead."), 400
-    removed = {"db": bool(row), "file": False}
-    if row: db.run("DELETE FROM songs WHERE path=?", (rel,))
-    removed["playlists"] = db.run("DELETE FROM playlist_tracks WHERE path=?", (rel,)).rowcount
-    removed["likes"] = db.run("DELETE FROM likes WHERE path=?", (rel,)).rowcount
-    db.run("UPDATE plays SET song_id=NULL WHERE path=?", (rel,))
-    db.run("DELETE FROM lyrics WHERE path=?", (rel,))
-    if delete_file and p:
-        try: p.unlink()
-        except OSError as e:
-            return jsonify(error=f"The file could not be deleted: {e}"), 500
-        removed["file"] = True
-        for side in (".jpg", ".jpeg", ".png", ".webp", ".lrc"):
-            s = p.parent / (p.stem + side)
-            if s.is_file():
-                try: s.unlink()
-                except OSError: pass
-    A._invalidate_library_cache()
-    if removed["file"]: A.scan_in_background()
-    _audit("library_delete", rel, {**removed, "title": (row["title"] if row else ""),
-                                   "delete_file": delete_file})
-    return jsonify(ok=True, **removed)
-
-
-@bp.post("/api/admin/library/refetch")
-def admin_library_refetch():
-    """Re-read tags, look up cover art and/or fetch lyrics for one song, on demand."""
-    g = _admin_guard()
-    if g: return g
-    d = request.get_json(silent=True) or {}
-    rel = str(d.get("path") or "").replace("\\", "/").strip().lstrip("/")
-    scope = str(d.get("scope") or "all").strip().lower()
-    if scope not in ("metadata", "art", "lyrics", "all"): scope = "all"
-    p = _song_file(rel)
-    if not p: return jsonify(error="That file is not in the library right now."), 404
-    out: dict = {"metadata": None, "art": None, "lyrics": None}
-    meta = A.read_meta(p)
-    if scope in ("metadata", "all"):
-        db.run("INSERT INTO songs(path,name,title,artist,album,duration,has_cover,first_seen,last_seen,present)"
-               " VALUES(?,?,?,?,?,?,?,?,?,1) ON CONFLICT(path) DO UPDATE SET name=excluded.name,"
-               " title=excluded.title,artist=excluded.artist,album=excluded.album,duration=excluded.duration,"
-               " has_cover=excluded.has_cover,last_seen=excluded.last_seen,present=1",
-               (rel, p.name, meta["title"] or p.stem, meta["artist"] or "", meta["album"] or "",
-                meta["duration"], int(bool(meta["has_cover"])), time.time(), time.time()))
-        out["metadata"] = {"title": meta["title"] or p.stem, "artist": meta["artist"] or "",
-                           "album": meta["album"] or "", "duration": meta["duration"]}
-        A._invalidate_library_cache()
-    if scope in ("art", "all"):
-        out["art"] = bool(_fetch_art_one(p, force=True))
-    if scope in ("lyrics", "all"):
-        text, source = _lookup_lyrics(meta["artist"] or "", meta["title"] or p.stem,
-                                      meta["album"] or "", meta["duration"])
-        db.run("INSERT INTO lyrics(path,text,found,source,at) VALUES(?,?,?,?,?) ON CONFLICT(path)"
-               " DO UPDATE SET text=excluded.text,found=excluded.found,source=excluded.source,at=excluded.at",
-               (rel, text, 1 if text else 0, source, time.time()))
-        out["lyrics"] = {"found": bool(text), "source": source}
-    if out["metadata"] is not None or out["art"]:
-        A.scan_in_background()
-    _audit("library_refetch", rel, {"scope": scope, **{k: v for k, v in out.items() if v is not None}})
-    return jsonify(ok=True, path=rel, **out)
-
-
-# ---------------------------------------------------------------------------
-# Admin · live activity and job health
-# ---------------------------------------------------------------------------
-@bp.get("/api/admin/health")
-def admin_health():
-    g = _admin_guard()
-    if g: return g
-    with _HEALTH_LOCK:
-        workers = []
-        for name in WORKER_NAMES:
-            w = dict(_WORKERS.get(name) or {})
-            w["name"] = name
-            w["paused"] = name in _WORKER_PAUSED
-            workers.append(w)
-        events = [dict(e) for e in list(_HEALTH_EVENTS)[:120]]
-        counts = dict(_HEALTH_COUNTS)
-    try:
-        with A._jobs_lock:
-            jobs = [{"id": k, **v} for k, v in list(A._jobs.items())[-10:]]
-        jobs_running = sum(1 for j in A._jobs.values() if j.get("status") == "running")
-    except Exception:
-        jobs, jobs_running = [], 0
-    with _busy_lock:
-        busy = len(_busy_users)
-    library = dict(db.one(
-        "SELECT COUNT(*) total, COALESCE(SUM(present=1),0) present, COALESCE(SUM(present=0),0) missing,"
-        " COALESCE(SUM(present=1 AND COALESCE(has_cover,0)=0),0) nocover FROM songs"))
-    settings = [{"key": k, "value": rt(k), "min": s["min"], "max": s["max"],
-                 "label": s["label"], "unit": s["unit"]} for k, s in RUNTIME_SPECS.items()]
-    return jsonify(workers=workers, events=events, counts=counts, settings=settings, jobs=jobs,
-                   snapshot={"jobs_running": jobs_running, "downloads_busy": busy,
-                             "scanning": bool(getattr(A, "IS_SCANNING", False)),
-                             "library": library, "uptime": int(time.time() - _STARTED_AT),
-                             "download_limit": rt("auto_rec_per_day")})
-
-
-@bp.post("/api/admin/health/worker")
-def admin_health_worker():
-    """Pause or resume one background loop, live — no restart, no lost state."""
-    g = _admin_guard()
-    if g: return g
-    d = request.get_json(silent=True) or {}
-    name = str(d.get("name") or "").strip()
-    if name not in WORKER_NAMES:
-        return jsonify(error="Unknown background worker."), 400
-    paused = bool(d.get("paused"))
-    set_worker_paused(name, paused)
-    _audit("worker_pause" if paused else "worker_resume", name, {})
-    return jsonify(ok=True, name=name, paused=paused,
-                   message=f"{name.replace('_', ' ').title()} {'paused' if paused else 'resumed'}.")
-
-
-@bp.post("/api/admin/health/settings")
-def admin_health_settings():
-    """Change one runtime number; the running loops pick it up on their next pass."""
-    g = _admin_guard()
-    if g: return g
-    d = request.get_json(silent=True) or {}
-    key = str(d.get("key") or "").strip()
-    try: old = rt(key)
-    except KeyError:
-        return jsonify(error="Unknown setting."), 400
-    try: new = set_rt(key, d.get("value"))
-    except ValueError as e:
-        return jsonify(error=str(e)), 400
-    _audit("setting_change", key, {"from": old, "to": new})
-    return jsonify(ok=True, key=key, value=new, previous=old,
-                   message=f"{RUNTIME_SPECS[key]['label']} set to {new}.")
+        try:
+            _trending_worker()
+        except Exception as e:
+            print(f"[trending] loop error: {e}")
+        time.sleep(max(300, TRENDING_INTERVAL))
 
 # ---------------------------------------------------------------------------
 # Playlist covers, privacy and public sharing
@@ -2276,7 +1612,7 @@ def _artist_title(p: Path) -> tuple[str, str]:
 def _fetch_art_one(p: Path, force: bool = False) -> bool:
     """Look one song up on iTunes and store the artwork as a sidecar <song>.jpg.
 
-    `force` re-fetches even when the track already has art (the admin "re-fetch" button).
+    `force` re-fetches even when the track already has art.
     """
     try:
         if not force and A.read_meta(p).get("has_cover"): return False
@@ -2372,22 +1708,14 @@ def _art_loop():
     """Keep missing artwork filled in, quietly, in the background."""
     time.sleep(25)
     while True:
-        if worker_paused("artwork"):
-            worker_beat("artwork", "paused")
-        else:
-            try:
-                limit = max(0, rt("auto_art_per_run"))
-                done = 0
-                if limit and not _art_state.get("running"):
-                    paths = _missing_art(limit)
-                    if paths:
-                        found = _fill_art_for(paths)
-                        done = found
-                        print(f"[art] filled cover art for {found}/{len(paths)} song(s).")
-                worker_beat("artwork", f"{done} cover(s) found")
-            except Exception as e:
-                print(f"[art] loop error: {e}")
-                worker_error("artwork", e)
+        try:
+            if AUTO_ART_PER_RUN and not _art_state.get("running"):
+                paths = _missing_art(AUTO_ART_PER_RUN)
+                if paths:
+                    found = _fill_art_for(paths)
+                    print(f"[art] filled cover art for {found}/{len(paths)} song(s).")
+        except Exception as e:
+            print(f"[art] loop error: {e}")
         time.sleep(6 * 3600)
 
 
@@ -2578,20 +1906,60 @@ def _secret() -> str:
         except OSError: pass
         return s
 
+def _database_path() -> Path:
+    configured = os.environ.get("EVO_DB")
+    if configured:
+        path = Path(configured).expanduser()
+    else:
+        path = A.DB_DIR / ".evolution.db"
+        legacy = A.DATA_ROOT / ".evolution.db"
+        if not path.exists() and legacy.is_file():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            for suffix in ("-wal", "-shm"):
+                old_sidecar = Path(str(legacy) + suffix)
+                if old_sidecar.exists():
+                    shutil.move(str(old_sidecar), str(Path(str(path) + suffix)))
+            shutil.move(str(legacy), str(path))
+            print(f"DB: moved legacy database to {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+def _traffic_loop() -> None:
+    last_pruned_hour = None
+    while True:
+        time.sleep(30)
+        now = time.time()
+        current_hour = int(now // 3600) * 3600
+        with _traffic_lock:
+            pending = dict(_traffic_counts)
+            _traffic_counts.clear()
+        pending.setdefault(current_hour, 0)
+        for hour, count in pending.items():
+            uptime = max(0, int(min(now, hour + 3600) - A.STARTED_AT_EPOCH))
+            try:
+                db.run(
+                    "INSERT INTO status_metrics(hour,requests,uptime_seconds) VALUES(?,?,?) "
+                    "ON CONFLICT(hour) DO UPDATE SET "
+                    "requests=status_metrics.requests+excluded.requests,"
+                    "uptime_seconds=excluded.uptime_seconds",
+                    (hour, count, uptime),
+                )
+            except sqlite3.Error as exc:
+                print(f"[status] could not save hourly metrics for {hour}: {exc}")
+                with _traffic_lock:
+                    _traffic_counts[hour] += count
+        if last_pruned_hour != current_hour:
+            try:
+                db.run("DELETE FROM status_metrics WHERE hour<?", (current_hour - 168 * 3600,))
+                last_pruned_hour = current_hour
+            except sqlite3.Error as exc:
+                print(f"[status] could not prune old hourly metrics: {exc}")
+
 def init(app_module):
     global A, AVATAR_DIR, COVER_DIR
     A = app_module
-    db.init(os.environ.get("EVO_DB") or (A.DATA_ROOT / ".evolution.db"))
+    db.init(_database_path())
     db.migrate_legacy(A.DATA_ROOT)
-    # Runtime settings an admin changed in the Health tab, restored across restarts.
-    try:
-        stored = db.kv_get("runtime_settings", {}) or {}
-        for k, v in stored.items():
-            if k in RUNTIME_SPECS:
-                try: _RUNTIME[k] = int(v)
-                except (TypeError, ValueError): pass
-    except Exception as e:
-        print(f"[health] could not restore runtime settings: {e}")
     AVATAR_DIR = A.DATA_ROOT / ".evolution_avatars"
     AVATAR_DIR.mkdir(exist_ok=True)
     COVER_DIR = A.DATA_ROOT / ".evolution_covers"
@@ -2603,6 +1971,7 @@ def init(app_module):
                       PERMANENT_SESSION_LIFETIME=timedelta(days=30),
                       MAX_CONTENT_LENGTH=UPLOAD_MAX_BYTES)
     app.register_blueprint(bp)
+    threading.Thread(target=_traffic_loop, daemon=True).start()
     # The old auto-generated "Trending Now" playlist is gone — only listeners make playlists.
     try: db.run("DELETE FROM playlists WHERE source='trending'")
     except Exception: pass
@@ -2611,7 +1980,7 @@ def init(app_module):
     threading.Thread(target=_purge_loop, daemon=True).start()
     threading.Thread(target=_art_loop, daemon=True).start()
     try:
-        import discord_rpc
+        from . import discord_rpc
         discord_rpc.start(get_now_playing)
     except Exception as e:
         print(f"Discord RPC: not started ({e}).")

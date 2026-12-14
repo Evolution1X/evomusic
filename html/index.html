@@ -375,7 +375,7 @@
         <p class="set-sub">Version 2.0 · Your music, your library.</p>
         <div class="set-row"><span class="lbl">Help &amp; Feedback</span><button class="btn btn-ghost" id="helpBtn">Open</button></div>
         <div class="set-row"><span class="lbl">Pop-out player</span><button class="btn btn-ghost" id="popoutOpenBtn">Open</button></div>
-        <div class="set-row"><span class="lbl">Admin console</span><a class="btn btn-ghost" href="/admin" target="_blank" rel="noopener"><span class="side-ico" style="font-size:18px">admin_panel_settings</span>Open /admin</a></div>
+        <div class="set-row"><span class="lbl">Service status</span><a class="btn btn-ghost" href="/status" target="_blank" rel="noopener"><span class="side-ico" style="font-size:18px">monitor_heart</span>View status</a></div>
 
         <div class="set-label" style="margin-top:18px">System status</div>
         <!-- From Uiverse.io by Cybercom682 - https://uiverse.io/Cybercom682/empty-wolverine-58
@@ -446,12 +446,12 @@
   </div>
 </div>
 
-<!-- Banned account lockout: raised by showTerminated() and kept up to date by /api/me/status. -->
+<!-- Account lockout: raised by showTerminated() and kept up to date by /api/me/status. -->
 <div class="term-screen" id="terminatedScreen" role="alertdialog" aria-modal="true" aria-labelledby="termTitle">
   <div class="term-card">
     <div class="term-ico"><span class="side-ico">block</span></div>
     <h1 id="termTitle">Your account has been terminated</h1>
-    <p id="termText">An administrator has closed this account, so playback and library access have stopped.</p>
+    <p id="termText">This account is currently unavailable, so playback and library access have stopped.</p>
     <p class="term-note">If you think this is a mistake, contact whoever runs this Musify server.</p>
   </div>
 </div>

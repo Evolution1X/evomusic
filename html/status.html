@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#121212">
+  <title>Service status · Musify</title>
+  <link rel="icon" href="/appimages/icon.png?v=11" type="image/png">
+  <link rel="stylesheet" href="/css/status.css">
+  <script defer src="/js/status.js"></script>
+</head>
+<body>
+  <main class="status-page">
+    <header class="top">
+      <a class="brand" href="/">
+        <img src="/appimages/icon.png?v=11" alt="">
+        <span>Musify</span>
+      </a>
+      <a class="back" href="/">Back to music</a>
+    </header>
+    <section class="intro">
+      <p class="eyebrow">PUBLIC SERVICE STATUS</p>
+      <div class="state"><span class="state-dot" id="stateDot"></span><h1 id="stateLabel">Loading status…</h1></div>
+      <p id="statusMessage" class="message" aria-live="polite">Checking service metrics.</p>
+    </section>
+    <section class="metrics" aria-label="Public service metrics">
+      <article class="metric"><span>Active accounts</span><strong id="activeAccounts">—</strong><small>Registered accounts in active status</small></article>
+      <article class="metric"><span>Recent listeners</span><strong id="listeners">—</strong><small>Listeners who played music in the last 5 minutes</small></article>
+      <article class="metric"><span>Library tracks</span><strong id="tracks">—</strong><small>Tracks currently available</small></article>
+      <article class="metric"><span>Process memory</span><strong id="memory">—</strong><small>RAM used by the music service process</small></article>
+      <article class="metric"><span>System RAM</span><strong id="ram">—</strong><small>Used / total system memory</small></article>
+      <article class="metric"><span>Music storage</span><strong id="musicStorage">—</strong><small>Filesystem used / total capacity</small></article>
+      <article class="metric"><span>Database storage</span><strong id="databaseStorage">—</strong><small>Filesystem used / total capacity</small></article>
+      <article class="metric"><span>Process uptime</span><strong id="uptime">—</strong><small>Time since the service process started</small></article>
+    </section>
+    <section class="history" aria-label="Seven-day service history">
+      <h2>History · last 7 days</h2>
+      <div class="charts">
+        <article class="chart-card">
+          <h3>HTTP requests</h3>
+          <canvas id="requestsChart" role="img" aria-label="Hourly HTTP requests over the last seven days">Hourly HTTP requests</canvas>
+          <p id="requestsSummary" class="chart-summary"></p>
+        </article>
+        <article class="chart-card">
+          <h3>Song plays</h3>
+          <canvas id="playsChart" role="img" aria-label="Hourly song plays over the last seven days">Hourly song plays</canvas>
+          <p id="playsSummary" class="chart-summary"></p>
+        </article>
+        <article class="chart-card">
+          <h3>Active users</h3>
+          <canvas id="usersChart" role="img" aria-label="Hourly active users over the last seven days">Hourly active users</canvas>
+          <p id="usersSummary" class="chart-summary"></p>
+        </article>
+        <article class="chart-card">
+          <h3>Process uptime</h3>
+          <canvas id="uptimeChart" role="img" aria-label="Hourly process uptime over the last seven days">Hourly process uptime</canvas>
+          <p id="uptimeSummary" class="chart-summary"></p>
+        </article>
+      </div>
+    </section>
+    <footer>Metrics are aggregate only. No account names or personal listening details are shown.<span id="updatedAt"></span></footer>
+  </main>
+</body>
+</html>

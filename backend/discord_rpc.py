@@ -13,7 +13,7 @@ import os
 import threading
 import time
 
-import db
+from . import db
 
 STATUS: dict = {"enabled": False, "connected": False, "error": "", "client_id": "", "title": ""}
 _lock = threading.Lock()

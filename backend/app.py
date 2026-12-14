@@ -29,13 +29,19 @@ import requests
 from flask import Flask, abort, jsonify, request, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-import db
+if __package__:
+    from . import db
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from backend import db
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
 def _load_env_file() -> None:
     """Load KEY=VALUE pairs from the project's .env (no python-dotenv needed).
     Real environment variables always win."""
-    path = Path(__file__).resolve().parent / ".env"
+    path = ROOT_DIR / ".env"
     if not path.is_file(): return
     try: lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
     except OSError: return
@@ -104,13 +110,16 @@ def _resolve_ffmpeg() -> str | None:
         print(f"! Configured FFmpeg executable is not executable: {configured}")
     return None
 
-DATA_ROOT = Path(__file__).resolve().parent   # database, avatars, secret live here
-MUSIC_ROOT = _env_path("MUSIC_ROOT", DATA_ROOT / "music")
+DATA_ROOT = ROOT_DIR
+DB_DIR = _env_path("DB_DIR", ROOT_DIR / "db")
+MUSIC_ROOT = _env_path("MUSIC_ROOT", ROOT_DIR / "music")
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8080"))
 FRONTEND = os.environ.get("PLAYER_HTML", "html/index.html")
 DEBUG = os.environ.get("DEBUG", "").lower() in {"1", "true", "yes"}
 FFMPEG_EXE = _resolve_ffmpeg()
+STARTED_AT = time.monotonic()
+STARTED_AT_EPOCH = time.time()
 
 def get_ffmpeg_executable() -> str | None:
     global FFMPEG_EXE
@@ -909,21 +918,27 @@ def api_play():
 @app.get("/")
 @app.get("/index.html")
 def index():
-    page = Path(__file__).parent / FRONTEND
+    page = ROOT_DIR / FRONTEND
     if not page.is_file(): return "<h1>Frontend not found</h1>", 404
     return send_file(page)
 
 @app.get("/p/<share>")
 def shared_playlist_page(share):
     """Public playlist links open the app on that playlist (the SPA reads the path)."""
-    page = Path(__file__).parent / FRONTEND
+    page = ROOT_DIR / FRONTEND
+    if not page.is_file(): abort(404)
+    return send_file(page)
+
+@app.get("/status")
+def status_page():
+    page = ROOT_DIR / "html" / "status.html"
     if not page.is_file(): abort(404)
     return send_file(page)
 
 
 @app.get("/manifest.webmanifest")
 def web_manifest():
-    f = Path(__file__).parent / "manifest.webmanifest"
+    f = ROOT_DIR / "manifest.webmanifest"
     if not f.is_file(): abort(404)
     resp = send_file(f, mimetype="application/manifest+json")
     resp.headers["Cache-Control"] = "no-cache"
@@ -932,7 +947,7 @@ def web_manifest():
 
 @app.get("/sw.js")
 def service_worker():
-    f = Path(__file__).parent / "sw.js"
+    f = ROOT_DIR / "sw.js"
     if not f.is_file(): abort(404)
     resp = send_file(f, mimetype="application/javascript")
     resp.headers["Cache-Control"] = "no-cache"
@@ -945,7 +960,7 @@ def not_found(err):
     """A real 404 page for people, JSON for the API."""
     if request.path.startswith("/api/") or request.path in ("/manifest.webmanifest", "/sw.js"):
         return jsonify(error="Not found"), 404
-    page = Path(__file__).parent / "404.html"
+    page = ROOT_DIR / "404.html"
     if page.is_file() and request.accept_mimetypes.best != "application/json":
         return send_file(page), 404
     return jsonify(error="Not found"), 404
@@ -954,7 +969,7 @@ def not_found(err):
 @app.get("/popout")
 def popout_page():
     """Same-origin mini player — reliable window.opener/postMessage, unlike a Blob page."""
-    page = Path(__file__).parent / "html" / "popout.html"
+    page = ROOT_DIR / "html" / "popout.html"
     if not page.is_file(): abort(404)
     return send_file(page)
 
@@ -1862,14 +1877,17 @@ def api_spotify_status():
 def serve_static(filename):
     if ".." in filename or filename.startswith("/") or filename.startswith("api/"): abort(404)
     if filename.lower().endswith((".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".css", ".js", ".woff", ".woff2", ".ttf")):
-        file_path = Path(__file__).parent / filename
+        file_path = ROOT_DIR / filename
         if file_path.is_file(): return send_file(file_path)
     abort(404)
 
 # ---------------------------------------------------------------------------
-# Plug in accounts / rate limiting / playlists / recommendations
+# Account, playlist and recommendation routes
 # ---------------------------------------------------------------------------
-import features  # noqa: E402
+if __package__:
+    from . import features  # noqa: E402
+else:
+    from backend import features  # noqa: E402
 features.init(sys.modules[__name__])
 
 if __name__ == "__main__":

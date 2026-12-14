@@ -1,7 +1,7 @@
 """
 db.py — local SQLite database for Evolution-Music (users, playlists, songs, listening history).
 
-File: <MUSIC_ROOT>/.evolution.db   (override with EVO_DB). Uses WAL mode, one connection per thread.
+File: db/.evolution.db   (override with EVO_DB). Uses WAL mode, one connection per thread.
 """
 from __future__ import annotations
 
@@ -54,6 +54,7 @@ CREATE INDEX IF NOT EXISTS ix_plays_user_time ON plays(user_id, listened_at);
 CREATE INDEX IF NOT EXISTS ix_plays_song ON plays(song_id);
 CREATE INDEX IF NOT EXISTS ix_plays_user_path ON plays(user_id, path);
 CREATE INDEX IF NOT EXISTS ix_plays_user_time_id ON plays(user_id, listened_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_plays_time_user ON plays(listened_at, user_id);
 
 CREATE TABLE IF NOT EXISTS likes(
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS events(
 CREATE INDEX IF NOT EXISTS ix_events_user ON events(user_id, kind, at);
 CREATE INDEX IF NOT EXISTS ix_events_kind_time ON events(kind, at);
 CREATE INDEX IF NOT EXISTS ix_events_user_kind_at ON events(user_id, kind, at DESC);
+CREATE INDEX IF NOT EXISTS ix_events_time_user ON events(at, user_id);
 CREATE INDEX IF NOT EXISTS ix_lyrics_text ON lyrics(text);
 
 -- One-time emailed links (deactivate/reactivate/delete/restore confirmations).
@@ -83,14 +85,10 @@ CREATE INDEX IF NOT EXISTS ix_tokens_user ON account_tokens(user_id);
 
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 
--- Every write made from the admin console (bans, deletes, bulk actions, maintenance, exports).
--- The Audit Log tab reads this table; nothing else writes to it.
-CREATE TABLE IF NOT EXISTS admin_audit_log(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, actor TEXT DEFAULT 'console',
-  action TEXT NOT NULL, target TEXT, detail TEXT DEFAULT '{}', ip TEXT, ok INTEGER DEFAULT 1);
-CREATE INDEX IF NOT EXISTS ix_audit_at ON admin_audit_log(at DESC);
-CREATE INDEX IF NOT EXISTS ix_audit_action ON admin_audit_log(action, at DESC);
-CREATE INDEX IF NOT EXISTS ix_audit_target ON admin_audit_log(target, at DESC);
+CREATE TABLE IF NOT EXISTS status_metrics(
+  hour INTEGER PRIMARY KEY, requests INTEGER NOT NULL DEFAULT 0,
+  uptime_seconds INTEGER NOT NULL DEFAULT 0);
+
 """
 
 
@@ -140,22 +138,6 @@ def log_event(user_id: str, kind: str, data: dict | None = None) -> None:
             (user_id, kind[:40], json.dumps(data or {})[:2000], time.time()))
     except Exception as e:
         print(f"DB: could not log event {kind!r}: {e}")
-
-
-def audit(action: str, target: str = "", detail: dict | None = None,
-          actor: str = "console", ip: str = "", ok: bool = True) -> None:
-    """Record one admin write in admin_audit_log.
-
-    Never raises: a failed audit insert must not undo the action the administrator asked for,
-    so the error is printed and the caller carries on.
-    """
-    try:
-        run("INSERT INTO admin_audit_log(at,actor,action,target,detail,ip,ok) VALUES(?,?,?,?,?,?,?)",
-            (time.time(), str(actor or "console")[:40], str(action or "?")[:60],
-             str(target or "")[:200], json.dumps(detail or {}, default=str)[:4000],
-             str(ip or "")[:64], 1 if ok else 0))
-    except Exception as e:
-        print(f"DB: could not write audit entry {action!r}: {e}")
 
 
 def _ensure_columns(table: str, specs: list[tuple[str, str]]) -> None:

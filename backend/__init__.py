@@ -1,0 +1,1 @@
+"""Musify application backend package."""
