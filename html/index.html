@@ -15,7 +15,8 @@
 <meta name="apple-mobile-web-app-title" content="Musify">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0">
-<link rel="stylesheet" href="/css/app.css?v=9">
+<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/aurora.css?v=1">
 
 <script src="/js/theme-init.js"></script>
 </head>
@@ -50,17 +51,17 @@
     <div class="side-lib">
     <div class="side-heading">Your Library <button class="icon-btn" id="newPlBtn" style="width:28px;height:28px;background:none" title="New playlist"></button></div>
     <div class="side-pl" id="plList"></div>
-    <div class="side-user">
-      <button class="user-chip" id="userChip" style="display:none">
+    <div class="side-user" data-dropdown>
+      <button class="user-chip" id="userChip" type="button" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false" style="display:none">
         <div class="avatar" id="userAvatar"></div>
         <div class="nm" id="userName">You</div>
         <span class="side-ico" style="font-size:20px;color:var(--text-3)">more_horiz</span>
       </button>
-      <div class="user-menu" id="userMenu">
-        <button id="menuMobile"><span class="side-ico">smartphone</span>Download mobile app</button>
-        <button id="menuSettings"><span class="side-ico">settings</span>Settings</button>
-        <button id="menuHelp"><span class="side-ico">help</span>Help &amp; Feedback</button>
-        <button id="menuLogout" class="danger"><span class="side-ico">logout</span>Log out</button>
+      <div class="user-menu" id="userMenu" data-dropdown-menu role="menu" aria-label="Account options">
+        <button id="menuMobile" type="button" role="menuitem"><span class="side-ico">smartphone</span>Download mobile app</button>
+        <button id="menuSettings" type="button" role="menuitem"><span class="side-ico">settings</span>Settings</button>
+        <button id="menuHelp" type="button" role="menuitem"><span class="side-ico">help</span>Help &amp; Feedback</button>
+        <button id="menuLogout" class="danger" type="button" role="menuitem"><span class="side-ico">logout</span>Log out</button>
       </div>
     </div>
     </div>
@@ -92,10 +93,6 @@
         <span class="side-ico" aria-hidden="true">travel_explore</span>Explore
         <span class="search-nav-count" id="exploreResultCount">0</span>
       </button>
-      <button class="search-nav-item" type="button" data-search-target="lyrics" aria-controls="lyricsWrap">
-        <span class="side-ico" aria-hidden="true">lyrics</span>Lyrics
-        <span class="search-nav-count" id="lyricsResultCount">0</span>
-      </button>
     </nav>
 
     <div id="playlistHero" style="display:none">
@@ -107,14 +104,14 @@
           <div class="hero-meta" id="heroMeta"></div>
           <div class="hero-actions">
             <button class="btn btn-primary" id="playAllBtn"><span class="side-ico">play_arrow</span>Play</button>
-            <details class="playlist-actions" id="playlistActions" style="display:none">
-              <summary class="btn btn-ghost"><span class="side-ico">more_horiz</span>Options</summary>
-              <div class="playlist-actions-menu" aria-label="Playlist options">
-                <button class="btn btn-ghost" id="plCoverBtn" type="button"><span class="side-ico">add_photo_alternate</span>Change cover</button>
-                <button class="btn btn-ghost" id="plShareBtn" type="button"><span class="side-ico">share</span>Share playlist</button>
-                <button class="btn btn-ghost" id="plPrivacyBtn" type="button"><span class="side-ico">public</span>Make private</button>
-                <button class="btn btn-ghost" id="plRename" type="button"><span class="side-ico">edit</span>Rename playlist</button>
-                <button class="btn btn-danger" id="plDelete" type="button" title="Permanently delete this playlist"><span class="side-ico">delete_forever</span>Delete playlist</button>
+            <details class="playlist-actions" id="playlistActions" data-dropdown style="display:none">
+              <summary class="btn btn-ghost" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false"><span class="side-ico">more_horiz</span>Options</summary>
+              <div class="playlist-actions-menu" data-dropdown-menu role="menu" aria-label="Playlist options">
+                <button class="btn btn-ghost" id="plCoverBtn" type="button" role="menuitem"><span class="side-ico">add_photo_alternate</span>Change cover</button>
+                <button class="btn btn-ghost" id="plShareBtn" type="button" role="menuitem"><span class="side-ico">share</span>Share playlist</button>
+                <button class="btn btn-ghost" id="plPrivacyBtn" type="button" role="menuitem"><span class="side-ico">public</span>Make private</button>
+                <button class="btn btn-ghost" id="plRename" type="button" role="menuitem"><span class="side-ico">edit</span>Rename playlist</button>
+                <button class="btn btn-danger" id="plDelete" type="button" role="menuitem" title="Permanently delete this playlist"><span class="side-ico">delete_forever</span>Delete playlist</button>
               </div>
             </details>
           </div>
@@ -147,7 +144,6 @@
     </div>
     <div id="tracks" aria-live="polite" aria-busy="false"></div>
     <div id="onlineWrap" class="online-wrap" aria-live="polite" aria-busy="false" style="display:none"></div>
-    <div id="lyricsWrap" class="online-wrap lyrics-results" aria-live="polite" aria-busy="false" style="display:none"></div>
 
     <section class="shelf-panel shelf-bottom" id="recPanel">
       <div class="shelf"><h3><span class="side-ico">auto_awesome</span>Made for you</h3>
@@ -177,14 +173,14 @@
 </div>
 
 <!-- Player -->
-<div class="player" role="region" aria-label="Playback controls" aria-hidden="true" inert>
+<div class="player" role="region" aria-label="Playback controls" aria-hidden="true">
   <div class="now">
     <div class="now-art" id="nowArt"></div>
     <div style="min-width:0">
       <div class="now-title" id="nowTitle">Nothing playing</div>
       <div class="now-artist" id="nowArtist">Pick a song to start</div>
     </div>
-    <button class="ctl like-now" id="likeBtn" title="Save to Liked Songs"><span class="side-ico">favorite_border</span></button>
+    <button class="ctl like-now" id="likeBtn" type="button" title="Save to Liked Songs" aria-label="Save to Liked Songs" aria-pressed="false"><span class="side-ico">favorite_border</span></button>
   </div>
   <div class="controls">
     <div class="ctl-row">
@@ -203,7 +199,7 @@
   <div class="right">
     <button class="ctl" id="npBtn" title="Now playing view"><span class="side-ico">view_sidebar</span></button>
     <button class="ctl" id="lyricsBtn" title="Lyrics"><span class="side-ico">lyrics</span></button>
-    <button class="ctl" id="vizBtn" title="Visualiser"><span class="side-ico">equalizer</span></button>
+    <button class="ctl" id="vizBtn" title="Visualiser" aria-label="Toggle visualizer" aria-pressed="false"><span class="side-ico">equalizer</span></button>
     <button class="ctl" id="popoutBtn" title="Pop out player"><span class="side-ico">open_in_new</span></button>
     <button class="ctl" id="shortcutsBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span class="side-ico">keyboard</span></button>
     <button class="ctl" id="volBtn" title="Mute (M)" aria-label="Mute"><span class="side-ico">volume_up</span></button>
@@ -455,6 +451,8 @@
     <p class="term-note">If you think this is a mistake, contact whoever runs this Musify server.</p>
   </div>
 </div>
-<script src="/js/app.js"></script>
+<script src="/js/dropdowns.js?v=1"></script>
+<script src="/js/app.js?v=3"></script>
+<script src="/js/aurora.js"></script>
 </body>
 </html>

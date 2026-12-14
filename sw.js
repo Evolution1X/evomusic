@@ -1,9 +1,9 @@
 /* Musify service worker — an app shell cache only. API calls and audio always go to the network. */
-const CACHE = 'musify-shell-v13';
+const CACHE = 'musify-shell-v19';
 const SHELL = [
   '/', '/index.html', '/popout', '/status', '/appimages/icon.png?v=11', '/manifest.webmanifest',
-  '/css/app.css', '/css/popout.css', '/css/404.css', '/css/status.css',
-  '/js/theme-init.js', '/js/app.js', '/js/popout.js', '/js/status.js'
+  '/css/app.css', '/css/aurora.css', '/css/popout.css', '/css/404.css', '/css/status.css',
+  '/js/theme-init.js', '/js/dropdowns.js', '/js/app.js', '/js/aurora.js', '/js/popout.js', '/js/status.js'
 ];
 
 self.addEventListener('install', event => {

@@ -1,0 +1,24 @@
+.aurora-background {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.9;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(82,39,255,.55), transparent 38%),
+    radial-gradient(ellipse at 72% 8%, rgba(124,255,103,.34), transparent 34%),
+    radial-gradient(ellipse at 92% 28%, rgba(0,180,255,.22), transparent 32%),
+    #121212;
+}
+
+.aurora-fallback {
+  background: transparent;
+}
+
+.status-page,
+.wrap {
+  position: relative;
+  z-index: 1;
+}
