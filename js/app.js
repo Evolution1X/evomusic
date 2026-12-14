@@ -125,8 +125,8 @@ function setPlayerAvailability(available) {
  'pcTitle','pcArtist','pcArt','pcGrab','recentPanel','recentGrid','recentSub',
  'npPanel','npArt','npTitle','npArtist','npBody','npSource','npClose','npAbout','npBtn','lyricsWrap'].forEach(id => el[id] = $('#' + id));
 
-el.brandIcon.innerHTML = discSVG(145);
-el.authLogo.innerHTML = discSVG(145);
+el.brandIcon.innerHTML = '<img src="/appimages/icon.png" alt="">';
+el.authLogo.innerHTML = '<img src="/appimages/icon.png" alt="">';
 el.homeBtn.innerHTML = '<span class="side-ico">home</span>Home';
 el.likedBtn.innerHTML = '<span class="side-ico">favorite</span>Liked Songs';
 el.spotifyBtn.innerHTML = '<span class="side-ico">music_note</span>Import Spotify';

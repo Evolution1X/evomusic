@@ -12,7 +12,7 @@
   "theme_color": "#121212",
   "categories": ["music", "entertainment"],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "/appimages/icon.png", "sizes": "600x600", "type": "image/png", "purpose": "any" },
+    { "src": "/appimages/icon.png", "sizes": "600x600", "type": "image/png", "purpose": "maskable" }
   ]
 }

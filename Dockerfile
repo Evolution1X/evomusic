@@ -13,7 +13,8 @@ COPY app.py features.py db.py discord_rpc.py /app/
 COPY html/ /app/html/
 COPY css/ /app/css/
 COPY js/ /app/js/
-COPY admin.html 404.html icon.svg manifest.webmanifest sw.js /app/
+COPY admin.html 404.html manifest.webmanifest sw.js /app/
+COPY appimages/ /app/appimages/
 
 RUN mkdir -p /app/music /app/.evolution_avatars
 

@@ -940,19 +940,10 @@ def service_worker():
     return resp
 
 
-@app.get("/icon.svg")
-def app_icon():
-    f = Path(__file__).parent / "icon.svg"
-    if not f.is_file(): abort(404)
-    resp = send_file(f, mimetype="image/svg+xml")
-    resp.headers["Cache-Control"] = "public, max-age=86400"
-    return resp
-
-
 @app.errorhandler(404)
 def not_found(err):
     """A real 404 page for people, JSON for the API."""
-    if request.path.startswith("/api/") or request.path in ("/manifest.webmanifest", "/sw.js", "/icon.svg"):
+    if request.path.startswith("/api/") or request.path in ("/manifest.webmanifest", "/sw.js"):
         return jsonify(error="Not found"), 404
     page = Path(__file__).parent / "404.html"
     if page.is_file() and request.accept_mimetypes.best != "application/json":
