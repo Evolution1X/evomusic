@@ -1,0 +1,6 @@
+__pycache__
+*.pyc
+.git
+__pycache__/
+Evolution-Music.zip
+*cookie*.txt

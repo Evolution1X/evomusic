@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musify Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{--bg:#0d1017;--surface:#141926;--surface-2:#1c2334;--tile:#10141f;--border:#232c3f;--border-2:#2f3a52;
+ --text:#f1f4fa;--text-2:#9aa6bd;--text-3:#5d6a84;--accent:#1db954;--on-accent:#04140a;--red:#e5484d;--amber:#f59e0b;--blue:#38bdf8;
+ --r:18px;--font-display:'Baloo 2',cursive,system-ui,sans-serif;--font-body:'Nunito',system-ui,sans-serif;--bounce:cubic-bezier(.34,1.56,.64,1)}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 15% -10%,rgba(29,185,84,.12),transparent 60%),var(--bg);color:var(--text);font-family:var(--font-body);font-size:14px}
+.ico{font-family:'Material Symbols Rounded';font-size:21px;line-height:1;display:inline-block;vertical-align:middle;font-feature-settings:'liga'}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:inherit}
+.hidden{display:none!important}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:22px}
+.login-card{width:min(420px,100%);background:var(--surface);border:1px solid var(--border-2);border-radius:24px;padding:34px 30px;box-shadow:0 30px 90px rgba(0,0,0,.55)}
+.login-card .lock{width:56px;height:56px;border-radius:18px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);display:grid;place-items:center;margin:0 auto 16px}
+.login-card .lock .ico{font-size:30px}
+.login-card h1{font-family:var(--font-display);font-size:27px;text-align:center;margin:0 0 4px}
+.login-card p{text-align:center;color:var(--text-2);font-weight:700;margin:0 0 22px;font-size:13.5px}
+.field{display:flex;align-items:center;gap:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:13px;padding:12px 14px;margin-bottom:10px;transition:border-color .2s,box-shadow .2s}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent)}
+.field input{flex:1;background:none;border:0;outline:0;color:var(--text);font-weight:700;min-width:0}
+.field .ico{color:var(--text-3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:999px;font-weight:800;font-size:13px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);transition:all .2s var(--bounce)}
+.btn:hover{transform:translateY(-1px);border-color:var(--border-2)}
+.btn-primary{background:var(--accent);color:var(--on-accent);border-color:transparent;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 30%,transparent)}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-danger{background:color-mix(in srgb,var(--red) 18%,transparent);border-color:color-mix(in srgb,var(--red) 45%,transparent);color:#ff8f99}
+.btn-danger:hover{background:color-mix(in srgb,var(--red) 30%,transparent)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.error{color:#ff7b86;font-weight:800;font-size:12.5px;min-height:18px;margin:4px 0 6px;text-align:center}
+.login-foot{text-align:center;color:var(--text-3);font-size:11.5px;font-weight:700;margin-top:14px}
+
+.shell{max-width:1320px;margin:0 auto;padding:18px 20px 50px}
+.top{display:flex;align-items:center;gap:14px;padding:8px 4px 18px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-size:23px;font-weight:800}
+.brand .dot{width:38px;height:38px;border-radius:12px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+.brand .dot .ico{font-size:24px}
+.badge-admin{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:800;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);padding:4px 9px;border-radius:999px}
+.top .sp{flex:1}
+.sync{color:var(--text-3);font-size:12px;font-weight:700}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 16px 14px;position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;inset:0;background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 55%);pointer-events:none}
+.kpi .lab{display:flex;align-items:center;gap:7px;color:var(--text-3);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;font-weight:800}
+.kpi .lab .ico{font-size:16px}
+.kpi .val{font-family:var(--font-display);font-size:27px;font-weight:800;margin-top:6px;line-height:1.1}
+.kpi .sub{color:var(--text-2);font-size:11.5px;font-weight:700;margin-top:2px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px}
+.panel h2{font-family:var(--font-display);font-size:17px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.panel h2 .ico{color:var(--accent);font-size:20px}
+.cols{grid-template-columns:1.15fr .85fr;margin-top:12px}
+.meter{margin:12px 0}
+.meter .row{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--text-2);margin-bottom:6px}
+.meter .track{height:8px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.meter .fill{height:100%;border-radius:6px;background:var(--accent);transition:width .5s cubic-bezier(.2,.7,.3,1)}
+.meter .fill.amber{background:var(--amber)}
+.meter .fill.red{background:var(--red)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.fact{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.fact b{display:block;font-size:14px;font-family:var(--font-display)}
+.fact span{color:var(--text-3);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;font-weight:800}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.users-panel{margin-top:12px;padding:0;overflow:hidden}
+.users-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--border)}
+.users-head h2{margin:0;flex:none}
+.users-head .sp{flex:1}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:8px 13px;min-width:230px}
+.search input{flex:1;background:none;border:0;outline:0;font-weight:700}
+.search .ico{color:var(--text-3);font-size:18px}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:900px}
+th{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--text-3);text-align:left;padding:11px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);vertical-align:middle;font-size:13px}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+tr[data-id]{cursor:pointer}
+tr.sel-row{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.who{display:flex;align-items:center;gap:10px;min-width:0}
+.ava{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--border-2);font-weight:800;font-size:13px;overflow:hidden}
+.ava img{width:100%;height:100%;object-fit:cover}
+.who .nm{font-weight:800}
+.who .em{color:var(--text-3);font-size:11.5px;font-weight:700;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;border:1px solid var(--border)}
+.pill.active{color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.pill.banned{color:#ff8f99;background:color-mix(in srgb,var(--red) 15%,transparent);border-color:color-mix(in srgb,var(--red) 35%,transparent)}
+.pill.deactivated,.pill.deleted{color:#fbbf24;background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.32)}
+.pill.act{color:var(--blue);background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.32);text-transform:none;letter-spacing:0;font-size:10.5px}
+.pill.act.write{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.row-acts{display:flex;gap:6px;justify-content:flex-end}
+.act{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--text-2);border:1px solid transparent;transition:all .18s}
+.act:hover{background:var(--surface-2);border-color:var(--border);color:var(--text)}
+.act.danger:hover{color:#ff8f99;background:color-mix(in srgb,var(--red) 14%,transparent)}
+.act .ico{font-size:18px}
+.muted{color:var(--text-3);font-weight:700;font-size:12px}
+.empty-row{padding:30px;text-align:center;color:var(--text-3);font-weight:700}
+.empty-line{color:var(--text-3);font-weight:700;font-size:12.5px}
+
+/* tabs */
+.tabs{display:flex;gap:6px;margin:16px 0 0;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:999px;width:max-content;max-width:100%;overflow:auto}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:999px;font-weight:800;font-size:13px;color:var(--text-2);white-space:nowrap;transition:background .18s,color .18s}
+.tab .ico{font-size:18px}
+.tab:hover{color:var(--text)}
+.tab.active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.tab-count{background:var(--surface-2);border:1px solid var(--border);padding:1px 7px;border-radius:999px;font-size:10.5px}
+
+/* filters, bulk bar, pager */
+.sel{background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:9px 12px;font-weight:700;font-size:12.5px;color:var(--text);outline:0;max-width:200px}
+.sel:focus{border-color:var(--accent)}
+.chk{width:40px;text-align:center;padding-right:0}
+.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.bulk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;background:color-mix(in srgb,var(--accent) 9%,transparent);border-bottom:1px solid var(--border)}
+.bulk-bar .cnt{font-weight:800;font-size:12.5px;color:var(--accent);margin-right:4px}
+.bulk-bar .btn{padding:7px 13px;font-size:12px}
+.pager{display:flex;align-items:center;gap:6px;justify-content:flex-end;padding:12px 18px;flex-wrap:wrap}
+.pager .muted{margin-left:6px}
+.pg{min-width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);font-weight:800;font-size:12px;padding:0 9px;color:var(--text-2);transition:all .16s}
+.pg:hover{border-color:var(--border-2);color:var(--text)}
+.pg.on{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.pg[disabled]{opacity:.35;pointer-events:none}
+
+/* library manager */
+.chk-inline{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:var(--text-2);white-space:nowrap;cursor:pointer}
+.chk-inline input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+.t-main{min-width:0}
+.t-main .nm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
+.t-main .pth{color:var(--text-3);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
+.flag{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid var(--border);color:var(--text-3);margin:0 4px 2px 0}
+.flag.warn{color:#fbbf24;border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.1)}
+.flag.bad{color:#ff8f99;border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.flag.ok{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 32%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.dupe-groups{display:grid;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--accent) 5%,transparent);max-height:320px;overflow:auto}
+.dupe-group{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.dupe-group .dh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;margin-bottom:6px}
+.dupe-group .dt{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;color:var(--text-2)}
+.dupe-group .dt .sz{margin-left:auto;color:var(--text-3);font-size:11px;white-space:nowrap}
+.dupe-group .dt .keep{color:var(--accent);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+.dupe-head{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12px;color:var(--accent);text-transform:uppercase;letter-spacing:.6px}
+
+/* health */
+.health-body{padding:16px 18px;display:grid;gap:16px}
+.workers{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.wcard{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.wcard .wh{display:flex;align-items:center;gap:9px}
+.wcard .wh .nm{font-weight:800;font-size:13.5px;text-transform:capitalize}
+.wcard .wh .btn{margin-left:auto;padding:6px 12px;font-size:11.5px}
+.wcard .wmeta{display:flex;gap:14px;flex-wrap:wrap;color:var(--text-3);font-size:11.5px;font-weight:700}
+.wcard .werr{color:#ff8f99;font-size:11.5px;font-weight:700;word-break:break-word}
+.setgrid{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.setrow{display:flex;align-items:center;gap:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.setrow .lab{font-size:12px;font-weight:800;min-width:0;flex:1}
+.setrow .lab span{display:block;color:var(--text-3);font-size:10.5px;font-weight:700}
+.setrow input{width:86px;background:var(--tile);border:1px solid var(--border-2);border-radius:9px;padding:7px 9px;font-weight:800;font-size:12.5px;text-align:right;outline:0}
+.setrow input:focus{border-color:var(--accent)}
+.setrow .btn{padding:7px 12px;font-size:11.5px}
+@media(max-width:900px){.workers,.setgrid{grid-template-columns:1fr}}
+
+/* detail modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(6,8,13,.74);backdrop-filter:blur(4px);display:none;place-items:center;padding:20px;z-index:60;overflow:auto}
+.modal-backdrop.open{display:grid}
+.modal{width:min(900px,100%);max-height:90vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border-2);border-radius:22px;box-shadow:0 30px 90px rgba(0,0,0,.6);overflow:hidden}
+.modal-head{display:flex;align-items:center;gap:13px;padding:18px 20px;border-bottom:1px solid var(--border)}
+.modal-head .who .nm{font-size:17px;font-family:var(--font-display)}
+.modal-head .close{margin-left:auto}
+.modal-body{padding:18px 20px;overflow:auto;display:grid;gap:16px}
+.modal-foot{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--border);justify-content:flex-end;background:var(--tile)}
+.sec h3{margin:0 0 8px;font-family:var(--font-display);font-size:15px;display:flex;align-items:center;gap:7px}
+.sec h3 .ico{color:var(--accent);font-size:18px}
+.sec h3 .muted{margin-left:auto;font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+.mini{width:100%;border-collapse:collapse;min-width:0}
+.mini th{padding:7px 8px;font-size:10px}
+.mini td{padding:8px;font-size:12.5px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.pl-list{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.pl-item{display:flex;align-items:center;gap:9px;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:9px 11px;font-size:12.5px;font-weight:700;min-width:0}
+.pl-item .ico{color:var(--accent);font-size:18px}
+.pl-item .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-quota .qrow{display:flex;justify-content:space-between;font-weight:800;font-size:12px;color:var(--text-2);margin-bottom:6px}
+.qbar{height:9px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.qbar i{display:block;height:100%;background:var(--accent);border-radius:6px}
+
+.toast{position:fixed;right:18px;bottom:18px;background:var(--surface);border:1px solid var(--border-2);border-left:4px solid var(--accent);border-radius:12px;padding:12px 16px;font-weight:800;font-size:13px;box-shadow:0 16px 40px rgba(0,0,0,.45);z-index:70;animation:toastIn .3s var(--bounce)}
+.toast.err{border-left-color:var(--red)}
+@keyframes toastIn{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.shell{padding:12px 12px 40px}.pl-list{grid-template-columns:1fr}.search{min-width:0;flex:1}}
+</style>
+</head>
+<body>
+
+<section class="login-wrap" id="loginView">
+  <div class="login-card">
+    <div class="lock"><span class="ico">shield_lock</span></div>
+    <h1>Musify Admin</h1>
+    <p>Enter the management password to continue.</p>
+    <form id="loginForm" autocomplete="off">
+      <div class="field"><span class="ico">key</span><input id="password" type="password" placeholder="Admin password" autocomplete="current-password"></div>
+      <div class="error" id="loginError"></div>
+      <button class="btn btn-primary" id="loginBtn" type="submit" style="width:100%"><span class="ico">login</span>Unlock console</button>
+    </form>
+    <div class="login-foot">Musify · local management console</div>
+  </div>
+</section>
+
+<section class="shell hidden" id="dashView">
+  <div class="top">
+    <div class="brand"><span class="dot"><span class="ico">graphic_eq</span></span>Musify <span class="badge-admin">Admin</span></div>
+    <div class="sp"></div>
+    <div class="sync" id="syncInfo">Loading…</div>
+    <button class="btn" id="refreshBtn"><span class="ico">refresh</span>Refresh</button>
+    <button class="btn btn-danger" id="logoutBtn"><span class="ico">logout</span>Lock</button>
+  </div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="grid cols">
+    <div class="panel">
+      <h2><span class="ico">monitoring</span>Server</h2>
+      <div class="meter">
+        <div class="row"><span>CPU</span><span id="cpuText">—</span></div>
+        <div class="track"><div class="fill" id="cpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="meter">
+        <div class="row"><span>Memory</span><span id="ramText">—</span></div>
+        <div class="track"><div class="fill" id="ramBar" style="width:0%"></div></div>
+      </div>
+      <div class="meter">
+        <div class="row"><span>Library storage</span><span id="diskText">—</span></div>
+        <div class="track"><div class="fill" id="diskBar" style="width:0%"></div></div>
+      </div>
+      <div class="facts">
+        <div class="fact"><span>Latency</span><b id="latency">—</b></div>
+        <div class="fact"><span>Uptime</span><b id="uptime">—</b></div>
+        <div class="fact"><span>Process RAM</span><b id="rss">—</b></div>
+        <div class="fact"><span>Platform</span><b id="platform">—</b></div>
+      </div>
+      <div class="actions">
+        <button class="btn" data-maint="scan"><span class="ico">sync</span>Rescan library</button>
+        <button class="btn" data-maint="cache"><span class="ico">cleaning_services</span>Clear caches</button>
+        <button class="btn" data-maint="vacuum"><span class="ico">database</span>Vacuum DB</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="ico">bar_chart</span>Activity</h2>
+      <div class="facts" style="grid-template-columns:1fr 1fr">
+        <div class="fact"><span>Searches</span><b id="searches">—</b></div>
+        <div class="fact"><span>Last 24h</span><b id="searches24">—</b></div>
+        <div class="fact"><span>Events logged</span><b id="events">—</b></div>
+        <div class="fact"><span>Library tracks</span><b id="tracks">—</b></div>
+        <div class="fact"><span>Listening time</span><b id="listenHours">—</b></div>
+        <div class="fact"><span>Total plays</span><b id="plays">—</b></div>
+      </div>
+      <h2 style="margin-top:18px"><span class="ico">storage</span>Storage breakdown</h2>
+      <div class="facts" style="grid-template-columns:1fr 1fr">
+        <div class="fact"><span>Music files</span><b id="musicSize">—</b></div>
+        <div class="fact"><span>Database</span><b id="dbSize">—</b></div>
+        <div class="fact"><span>Avatars</span><b id="avatarSize">—</b></div>
+        <div class="fact"><span>Free disk</span><b id="freeDisk">—</b></div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs" aria-label="Admin sections">
+    <button class="tab active" data-tab="users"><span class="ico">group</span>Users</button>
+    <button class="tab" data-tab="audit"><span class="ico">history</span>Audit log<span class="tab-count" id="auditCount">0</span></button>
+    <button class="tab" data-tab="library"><span class="ico">library_music</span>Library</button>
+    <button class="tab" data-tab="health"><span class="ico">monitor_heart</span>Health</button>
+  </nav>
+
+  <div class="panel users-panel" id="panelUsers">
+    <div class="users-head">
+      <h2><span class="ico">group</span>Users <span class="muted" id="userCount"></span></h2>
+      <div class="sp"></div>
+      <div class="search"><span class="ico">search</span><input id="userSearch" placeholder="Search name, email, id…" aria-label="Search users"></div>
+      <select class="sel" id="statusFilter" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="banned">Banned</option>
+        <option value="deactivated">Deactivated</option>
+        <option value="deleted">Deleted</option>
+      </select>
+      <button class="btn" id="exportCsv"><span class="ico">download</span>CSV</button>
+    </div>
+    <div class="bulk-bar hidden" id="bulkBar">
+      <span class="cnt" id="bulkCount">0 selected</span>
+      <button class="btn" data-bulk="ban"><span class="ico">block</span>Ban</button>
+      <button class="btn" data-bulk="unban"><span class="ico">lock_open</span>Unban</button>
+      <button class="btn" data-bulk="deactivate"><span class="ico">pause_circle</span>Deactivate</button>
+      <button class="btn" data-bulk="activate"><span class="ico">how_to_reg</span>Activate</button>
+      <button class="btn btn-danger" data-bulk="delete"><span class="ico">delete</span>Delete</button>
+      <button class="btn" data-clear="1"><span class="ico">close</span>Clear</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th class="chk"><input type="checkbox" id="checkAll" aria-label="Select every account on this page"></th>
+          <th>Listener</th><th>Status</th><th>Provider</th><th>Plays</th><th>Playlists</th><th>Artists</th><th>Joined</th><th style="text-align:right">Controls</th>
+        </tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager"></div>
+  </div>
+
+  <div class="panel users-panel hidden" id="panelAudit">
+    <div class="users-head">
+      <h2><span class="ico">history</span>Audit log <span class="muted" id="auditTotal"></span></h2>
+      <div class="sp"></div>
+      <div class="search"><span class="ico">search</span><input id="auditSearch" placeholder="Search action, target, ip…" aria-label="Search audit log"></div>
+      <select class="sel" id="auditAction" aria-label="Filter by action"><option value="">All actions</option></select>
+      <button class="btn" id="auditRefresh"><span class="ico">refresh</span>Reload</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>When</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th><th>Result</th></tr></thead>
+        <tbody id="auditRows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="auditPager"></div>
+  </div>
+
+  <div class="panel users-panel hidden" id="panelLibrary">
+    <div class="users-head">
+      <h2><span class="ico">library_music</span>Library <span class="muted" id="libCount"></span></h2>
+      <div class="sp"></div>
+      <div class="search"><span class="ico">search</span><input id="libSearch" placeholder="Search title, artist, album, path…" aria-label="Search the library"></div>
+      <select class="sel" id="libFilter" aria-label="Filter tracks">
+        <option value="all">All tracks</option>
+        <option value="dupes">Duplicates</option>
+        <option value="missing">Missing files</option>
+        <option value="nocover">No cover art</option>
+      </select>
+      <label class="chk-inline" title="Also unlink the audio file from disk"><input type="checkbox" id="libDeleteFile"> delete files too</label>
+      <button class="btn" id="libReload" aria-label="Reload library"><span class="ico">refresh</span></button>
+    </div>
+    <div class="dupe-groups hidden" id="libDupes"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Track</th><th>Artist / Album</th><th>Time</th><th>Size</th><th>Flags</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="libRows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="libPager"></div>
+  </div>
+
+  <div class="panel users-panel hidden" id="panelHealth">
+    <div class="users-head">
+      <h2><span class="ico">monitor_heart</span>Health <span class="muted" id="healthMeta"></span></h2>
+      <div class="sp"></div>
+      <label class="chk-inline"><input type="checkbox" id="healthLive" checked> live · 5s</label>
+      <button class="btn" id="healthReload"><span class="ico">refresh</span>Reload</button>
+    </div>
+    <div class="health-body">
+      <div class="facts" id="healthFacts" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0"></div>
+      <div class="sec">
+        <h3><span class="ico">memory</span>Background workers</h3>
+        <div class="workers" id="healthWorkers"></div>
+      </div>
+      <div class="sec">
+        <h3><span class="ico">tune</span>Runtime settings<span class="muted">applied on the next loop pass</span></h3>
+        <div class="setgrid" id="healthSettings"></div>
+      </div>
+      <div class="sec">
+        <h3><span class="ico">bolt</span>Recent activity</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>When</th><th>Type</th><th>Detail</th><th>Result</th></tr></thead>
+          <tbody id="healthEvents"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="modal-backdrop" id="userModal" role="dialog" aria-modal="true" aria-labelledby="userModalName">
+  <div class="modal">
+    <div class="modal-head" id="userModalHead"></div>
+    <div class="modal-body" id="userModalBody"></div>
+    <div class="modal-foot" id="userModalFoot"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtBytes = n => {
+  if (n == null) return '—';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = Number(n) || 0;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + u[i];
+};
+const fmtDur = s => {
+  s = Number(s) || 0;
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+};
+const fmtLen = s => {
+  s = Math.round(Number(s) || 0);
+  if (!s) return '—';
+  const m = Math.floor(s / 60), sec = s % 60;
+  return m ? `${m}:${String(sec).padStart(2, '0')}` : `${sec}s`;
+};
+const fmtDate = t => t ? new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+const fmtTime = t => t ? new Date(t * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+const fmtNum = n => (Number(n) || 0).toLocaleString();
+const initials = s => (String(s || '?').trim()[0] || '?').toUpperCase();
+const fmtAgo = t => {
+  if (!t) return 'never';
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + 'm ago';
+  if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+  if (s < 2592000) return Math.floor(s / 86400) + 'd ago';
+  return fmtDate(t);
+};
+
+let users = [], timer = 0, lastDetail = null;
+const state = { tab: 'users', q: '', status: '', page: 1, perPage: 25, pages: 1, total: 0 };
+const audit = { q: '', action: '', page: 1, perPage: 50, pages: 1, total: 0 };
+const selected = new Set();
+let detailId = null;
+
+async function api(url, opt) {
+  const r = await fetch(url, opt);
+  let d = {}; try { d = await r.json(); } catch (_) {}
+  if (r.status === 401 && !url.endsWith('/login')) { showLogin(); throw new Error(d.error || 'Login required'); }
+  if (!r.ok) throw new Error(d.error || ('Request failed (' + r.status + ')'));
+  return d;
+}
+const post = (u, b) => api(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) });
+
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3600);
+}
+function showLogin() {
+  clearInterval(timer);
+  $('#loginView').classList.remove('hidden');
+  $('#dashView').classList.add('hidden');
+  closeModal();
+  setTimeout(() => $('#password').focus(), 60);
+}
+function showDash() {
+  $('#loginView').classList.add('hidden');
+  $('#dashView').classList.remove('hidden');
+  switchTab('users');
+  loadStats(); loadAuditCount();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) loadStats(); }, 5000);
+}
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#loginBtn'), err = $('#loginError');
+  err.textContent = ''; btn.disabled = true;
+  try {
+    await post('/api/admin/login', { password: $('#password').value });
+    $('#password').value = '';
+    showDash();
+  } catch (ex) { err.textContent = ex.message; }
+  finally { btn.disabled = false; }
+});
+$('#logoutBtn').addEventListener('click', async () => {
+  try { await post('/api/admin/logout'); } catch (_) {}
+  showLogin();
+});
+$('#refreshBtn').addEventListener('click', () => {
+  loadStats(); loadAuditCount();
+  if (state.tab === 'audit') loadAudit();
+  else if (state.tab === 'library') loadLibrary();
+  else if (state.tab === 'health') loadHealth();
+  else loadUsers();
+});
+
+/* ---------- tabs ---------- */
+function switchTab(name) {
+  state.tab = name;
+  document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  $('#panelUsers').classList.toggle('hidden', name !== 'users');
+  $('#panelAudit').classList.toggle('hidden', name !== 'audit');
+  $('#panelLibrary').classList.toggle('hidden', name !== 'library');
+  $('#panelHealth').classList.toggle('hidden', name !== 'health');
+  if (name === 'audit') loadAudit();
+  else if (name === 'library') loadLibrary();
+  else if (name === 'health') loadHealth();
+  else loadUsers();
+  if (name === 'health') startHealthLive(); else stopHealthLive();
+}
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (b) switchTab(b.dataset.tab);
+});
+
+/* ---------- stats ---------- */
+function kpi(icon, label, value, sub) {
+  return `<div class="kpi"><div class="lab"><span class="ico">${icon}</span>${esc(label)}</div>
+    <div class="val">${value}</div><div class="sub">${esc(sub || '')}</div></div>`;
+}
+
+async function loadStats() {
+  let d;
+  try { d = await api('/api/admin/stats'); } catch (_) { return; }
+  $('#kpis').innerHTML =
+    kpi('group', 'Users', fmtNum(d.users.total), `${fmtNum(d.users.active)} active · ${fmtNum(d.users.new_7d)} new this week`) +
+    kpi('play_circle', 'Plays', fmtNum(d.plays.total), `${fmtNum(d.plays.last_24h)} in the last 24h`) +
+    kpi('hard_drive', 'Storage', fmtBytes(d.storage.music_bytes + d.storage.db_bytes), `${fmtNum(d.storage.music_files)} music files`) +
+    kpi('speed', 'Latency', `${d.server.latency_ms.toFixed(2)} ms`, `CPU ${d.server.cpu.toFixed(0)}% · RAM ${d.server.ram_percent.toFixed(0)}%`);
+
+  const cpu = Math.max(0, Math.min(100, d.server.cpu || 0));
+  const ram = Math.max(0, Math.min(100, d.server.ram_percent || 0));
+  const used = d.storage.total_bytes ? (d.storage.music_bytes + d.storage.db_bytes + d.storage.avatar_bytes) / d.storage.total_bytes * 100 : 0;
+  const disk = Math.min(100, used);
+  $('#cpuBar').style.width = cpu + '%'; $('#cpuBar').className = 'fill' + (cpu > 85 ? ' red' : cpu > 60 ? ' amber' : '');
+  $('#cpuText').textContent = `${cpu.toFixed(1)}% · ${d.server.proc_cpu.toFixed(1)}% this process`;
+  $('#ramBar').style.width = ram + '%'; $('#ramBar').className = 'fill' + (ram > 88 ? ' red' : ram > 70 ? ' amber' : '');
+  $('#ramText').textContent = `${fmtBytes(d.server.ram_used)} of ${fmtBytes(d.server.ram_total)} (${ram.toFixed(0)}%)`;
+  $('#diskBar').style.width = disk + '%';
+  $('#diskText').textContent = `${fmtBytes(d.storage.music_bytes)} of ${d.storage.total_bytes ? fmtBytes(d.storage.total_bytes) : 'unknown'} disk (${disk.toFixed(1)}%)`;
+  $('#latency').textContent = d.server.latency_ms.toFixed(2) + ' ms';
+  $('#uptime').textContent = fmtDur(d.server.uptime);
+  $('#rss').textContent = fmtBytes(d.server.proc_rss);
+  $('#platform').textContent = d.server.platform;
+  $('#searches').textContent = fmtNum(d.activity.searches);
+  $('#searches24').textContent = fmtNum(d.activity.searches_24h);
+  $('#events').textContent = fmtNum(d.activity.events);
+  $('#tracks').textContent = fmtNum(d.library.tracks);
+  $('#listenHours').textContent = fmtNum(d.plays.hours) + ' h';
+  $('#plays').textContent = fmtNum(d.plays.total);
+  $('#musicSize').textContent = fmtBytes(d.storage.music_bytes);
+  $('#dbSize').textContent = fmtBytes(d.storage.db_bytes);
+  $('#avatarSize').textContent = fmtBytes(d.storage.avatar_bytes);
+  $('#freeDisk').textContent = fmtBytes(d.storage.free_bytes);
+  $('#syncInfo').textContent = 'Live · updated ' + new Date().toLocaleTimeString();
+}
+
+/* ---------- users: server-side search, filter, paging ---------- */
+function userParams() {
+  const p = new URLSearchParams();
+  p.set('page', state.page); p.set('per_page', state.perPage);
+  if (state.q) p.set('q', state.q);
+  if (state.status) p.set('status', state.status);
+  return p;
+}
+
+function renderStatusOptions(counts) {
+  const sel = $('#statusFilter'), cur = sel.value;
+  const labels = [['', 'All statuses'], ['active', 'Active'], ['banned', 'Banned'], ['deactivated', 'Deactivated'], ['deleted', 'Deleted']];
+  const all = Object.values(counts || {}).reduce((a, b) => a + b, 0);
+  sel.innerHTML = labels.map(([v, l]) => {
+    const n = v ? (counts || {})[v] || 0 : all;
+    return `<option value="${v}">${l} (${fmtNum(n)})</option>`;
+  }).join('');
+  sel.value = cur;
+}
+
+async function loadUsers() {
+  try {
+    const d = await api('/api/admin/users?' + userParams().toString());
+    users = d.users || [];
+    state.page = d.page; state.pages = d.pages; state.total = d.total;
+    $('#userCount').textContent = `${fmtNum(d.total)} account${d.total === 1 ? '' : 's'}`;
+    renderStatusOptions(d.counts || {});
+    renderUsers();
+    $('#pager').innerHTML = pagerHtml(d.page, d.pages, 'pg');
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderUsers() {
+  const body = $('#userRows');
+  if (!users.length) {
+    body.innerHTML = '<tr><td colspan="9" class="empty-row">No accounts match these filters.</td></tr>';
+    updateBulk(); return;
+  }
+  body.innerHTML = users.map(u => {
+    const status = u.status || 'active';
+    const banned = status === 'banned';
+    const off = status === 'deactivated' || status === 'deleted';
+    const avatar = u.picture ? `<img src="${esc(u.picture)}" alt="">` : esc(initials(u.name || u.username || u.email));
+    const on = selected.has(u.id);
+    return `<tr data-id="${esc(u.id)}" class="${on ? 'sel-row' : ''}">
+      <td class="chk"><input type="checkbox" data-pick="${esc(u.id)}" ${on ? 'checked' : ''} aria-label="Select ${esc(u.name || u.id)}"></td>
+      <td><div class="who"><div class="ava">${avatar}</div><div style="min-width:0"><div class="nm">${esc(u.name || u.username || 'Guest')}</div><div class="em">${esc(u.email || u.username || u.id)}</div></div></div></td>
+      <td><span class="pill ${esc(status)}">${esc(status)}</span></td>
+      <td><span class="muted">${esc(u.provider || '—')}</span></td>
+      <td>${fmtNum(u.plays)}</td>
+      <td>${fmtNum(u.playlists)}</td>
+      <td><span class="muted">${esc((u.artists || []).slice(0, 3).join(', ') || '—')}${(u.artists || []).length > 3 ? ' +' + ((u.artists || []).length - 3) : ''}</span></td>
+      <td><span class="muted" title="${esc(fmtDate(u.created))}">${esc(fmtAgo(u.created))}</span></td>
+      <td><div class="row-acts">
+        <button class="act" data-view="1" title="Open details"><span class="ico">open_in_new</span></button>
+        ${banned
+          ? `<button class="act" data-act="unban" title="Unban"><span class="ico">lock_open</span></button>`
+          : `<button class="act danger" data-act="ban" title="Ban immediately"><span class="ico">block</span></button>`}
+        ${off
+          ? `<button class="act" data-act="activate" title="Reactivate"><span class="ico">how_to_reg</span></button>`
+          : `<button class="act" data-act="deactivate" title="Deactivate"><span class="ico">pause_circle</span></button>`}
+        <button class="act" data-act="reset" title="Reset taste & search history"><span class="ico">restart_alt</span></button>
+        <button class="act danger" data-act="delete" title="Delete permanently"><span class="ico">delete</span></button>
+      </div></td>
+    </tr>`;
+  }).join('');
+  updateBulk();
+}
+
+function updateBulk() {
+  const n = selected.size;
+  $('#bulkBar').classList.toggle('hidden', n === 0);
+  $('#bulkCount').textContent = `${n} selected`;
+  const ids = users.map(u => u.id);
+  const all = ids.length > 0 && ids.every(id => selected.has(id));
+  const some = ids.some(id => selected.has(id));
+  $('#checkAll').checked = all;
+  $('#checkAll').indeterminate = !all && some;
+}
+
+function pagerHtml(page, pages, attr) {
+  const btn = (p, label, dis, cur) => `<button class="pg${cur ? ' on' : ''}" data-${attr}="${p}" ${dis ? 'disabled' : ''}>${label}</button>`;
+  let out = btn(Math.max(1, page - 1), '‹', page <= 1);
+  const nums = [];
+  for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p++) nums.push(p);
+  if (nums[0] > 1) out += btn(1, '1') + (nums[0] > 2 ? '<span class="muted">…</span>' : '');
+  out += nums.map(p => btn(p, p, false, p === page)).join('');
+  if (nums[nums.length - 1] < pages) {
+    out += (nums[nums.length - 1] < pages - 1 ? '<span class="muted">…</span>' : '') + btn(pages, pages);
+  }
+  out += btn(Math.min(pages, page + 1), '›', page >= pages);
+  return out + `<span class="muted">page ${fmtNum(page)} of ${fmtNum(pages)}</span>`;
+}
+
+let searchTimer = 0;
+$('#userSearch').addEventListener('input', e => {
+  state.q = e.target.value.trim();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.page = 1; loadUsers(); }, 280);
+});
+$('#statusFilter').addEventListener('change', e => {
+  state.status = e.target.value; state.page = 1; loadUsers();
+});
+$('#pager').addEventListener('click', e => {
+  const b = e.target.closest('[data-pg]');
+  if (!b) return;
+  state.page = Number(b.dataset.pg) || 1;
+  loadUsers();
+});
+$('#checkAll').addEventListener('change', e => {
+  users.forEach(u => e.target.checked ? selected.add(u.id) : selected.delete(u.id));
+  renderUsers();
+});
+$('#exportCsv').addEventListener('click', () => {
+  const p = new URLSearchParams();
+  if (state.q) p.set('q', state.q);
+  if (state.status) p.set('status', state.status);
+  location.href = '/api/admin/users.csv' + (p.toString() ? '?' + p.toString() : '');
+  setTimeout(loadAuditCount, 900);
+});
+
+const ACTION_CONFIRM = {
+  ban: l => `Ban ${l}? They are signed out immediately and cannot use Musify.`,
+  unban: l => `Unban ${l}? Their account becomes active again.`,
+  deactivate: l => `Deactivate ${l}? They are signed out immediately.`,
+  activate: l => `Reactivate ${l}?`,
+  reset: l => `Reset ${l}'s recommendations and search history?`,
+  delete: l => `Permanently delete ${l}? Playlists, history and events are erased now. This cannot be undone.`
+};
+const ACTION_DONE = {
+  ban: 'User banned', unban: 'User unbanned', deactivate: 'User deactivated',
+  activate: 'User activated', reset: 'Taste and search history reset', delete: 'User deleted'
+};
+
+async function runAction(uid, action, btn) {
+  const u = users.find(x => x.id === uid) || (lastDetail && lastDetail.user && lastDetail.user.id === uid ? lastDetail.user : {});
+  const label = u.name || u.username || u.email || uid;
+  if (!confirm((ACTION_CONFIRM[action] || (() => 'Are you sure?'))(label))) return false;
+  if (btn) btn.disabled = true;
+  try {
+    await post(`/api/admin/users/${encodeURIComponent(uid)}/${action}`);
+    toast(ACTION_DONE[action] || 'Done');
+    await Promise.all([loadUsers(), loadStats()]);
+    loadAuditCount();
+    return true;
+  } catch (ex) {
+    toast(ex.message, true);
+    if (btn) btn.disabled = false;
+    return false;
+  }
+}
+
+$('#userRows').addEventListener('click', async e => {
+  const pick = e.target.closest('[data-pick]');
+  if (pick) {
+    if (pick.checked) selected.add(pick.dataset.pick); else selected.delete(pick.dataset.pick);
+    pick.closest('tr').classList.toggle('sel-row', pick.checked);
+    updateBulk();
+    return;
+  }
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr) return;
+  const act = e.target.closest('[data-act]');
+  if (act) { runAction(tr.dataset.id, act.dataset.act, act); return; }
+  if (e.target.closest('button,a,input')) return;
+  openUserModal(tr.dataset.id);
+});
+
+$('#bulkBar').addEventListener('click', async e => {
+  if (e.target.closest('[data-clear]')) { selected.clear(); renderUsers(); return; }
+  const b = e.target.closest('[data-bulk]');
+  if (!b) return;
+  const action = b.dataset.bulk, ids = [...selected];
+  if (!ids.length) return;
+  const verb = { ban: 'Ban', unban: 'Unban', activate: 'Activate', deactivate: 'Deactivate', delete: 'Delete' }[action] || action;
+  const extra = action === 'delete' ? ' Playlists and history are erased now. This cannot be undone.' : '';
+  if (!confirm(`${verb} ${ids.length} account${ids.length === 1 ? '' : 's'}?${extra}`)) return;
+  b.disabled = true;
+  try {
+    const d = await post('/api/admin/users/bulk', { action, ids });
+    toast(d.message || 'Done');
+    selected.clear();
+    await Promise.all([loadUsers(), loadStats()]);
+    loadAuditCount();
+  } catch (ex) { toast(ex.message, true); }
+  finally { b.disabled = false; }
+});
+
+/* ---------- user detail modal ---------- */
+function closeModal() {
+  $('#userModal').classList.remove('open');
+  detailId = null;
+  lastDetail = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$('#userModal').addEventListener('click', async e => {
+  if (e.target.id === 'userModal' || e.target.closest('[data-dclose]')) { closeModal(); return; }
+  const b = e.target.closest('[data-dact]');
+  if (!b || !detailId) return;
+  const id = detailId, action = b.dataset.dact;
+  const ok = await runAction(id, action, b);
+  if (!ok) return;
+  if (action === 'delete') closeModal(); else openUserModal(id);
+});
+
+async function openUserModal(id) {
+  detailId = id;
+  $('#userModal').classList.add('open');
+  $('#userModalHead').innerHTML = '';
+  $('#userModalFoot').innerHTML = '';
+  $('#userModalBody').innerHTML = '<div class="empty-line">Loading account…</div>';
+  try {
+    const d = await api('/api/admin/users/' + encodeURIComponent(id));
+    lastDetail = d;
+    renderDetail(d);
+  } catch (ex) {
+    $('#userModalBody').innerHTML = `<div class="empty-line">${esc(ex.message)}</div>`;
+  }
+}
+
+function renderDetail(d) {
+  const u = d.user || {}, c = d.counts || {}, q = d.quota || { used: 0, limit: 1, day: '' };
+  const top = d.top_songs || [], pls = d.playlists || [];
+  const pct = q.limit ? Math.min(100, Math.round((q.used / q.limit) * 100)) : 0;
+  const avatar = u.picture ? `<img src="${esc(u.picture)}" alt="">` : esc(initials(u.name || u.username || u.email));
+  const status = u.status || 'active';
+  $('#userModalHead').innerHTML =
+    `<div class="ava" style="width:46px;height:46px;font-size:16px">${avatar}</div>
+     <div class="who" style="flex-direction:column;align-items:flex-start;gap:2px">
+       <div class="nm" id="userModalName">${esc(u.name || u.username || 'Guest')}</div>
+       <div class="em">${esc(u.email || u.username || u.id)}</div>
+     </div>
+     <span class="pill ${esc(status)}">${esc(status)}</span>
+     <span class="muted">${esc(u.provider || '—')}${u.onboarded ? ' · onboarded' : ' · not onboarded'}</span>
+     <button class="btn close" data-dclose="1" aria-label="Close"><span class="ico">close</span></button>`;
+
+  $('#userModalBody').innerHTML = `
+    <div class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="fact"><span>Joined</span><b>${esc(fmtDate(u.created))}</b></div>
+      <div class="fact"><span>Last login</span><b>${esc(u.last_login ? fmtAgo(u.last_login) : 'never')}</b></div>
+      <div class="fact"><span>Plays</span><b>${fmtNum(c.plays)}</b></div>
+      <div class="fact"><span>Listening time</span><b>${esc(fmtDur(c.seconds))}</b></div>
+      <div class="fact"><span>Playlists</span><b>${fmtNum(c.playlists)}</b></div>
+      <div class="fact"><span>Likes</span><b>${fmtNum(c.likes)}</b></div>
+    </div>
+    <div class="sec">
+      <h3><span class="ico">download</span>Today's download quota<span class="muted">${esc(q.day || '')}</span></h3>
+      <div class="dl-quota">
+        <div class="qrow"><span>${fmtNum(q.used)} of ${fmtNum(q.limit)} used</span><span>${fmtNum(q.remaining)} left</span></div>
+        <div class="qbar"><i style="width:${pct}%"></i></div>
+      </div>
+    </div>
+    <div class="sec">
+      <h3><span class="ico">music_note</span>Top played songs</h3>
+      ${top.length ? `<table class="mini"><thead><tr><th>Song</th><th>Plays</th><th>Time</th><th>Last played</th></tr></thead>
+        <tbody>${top.map(t => `<tr>
+          <td><b>${esc(t.title)}</b><div class="muted">${esc(t.artist)}</div></td>
+          <td>${fmtNum(t.plays)}</td>
+          <td class="muted">${esc(fmtDur(t.seconds))}</td>
+          <td class="muted">${esc(fmtAgo(t.last_at))}</td>
+        </tr>`).join('')}</tbody></table>` : '<div class="empty-line">No plays recorded yet.</div>'}
+    </div>
+    <div class="sec">
+      <h3><span class="ico">queue_music</span>Playlists</h3>
+      ${pls.length ? `<div class="pl-list">${pls.map(p => `<div class="pl-item">
+        <span class="ico">${esc(p.icon || 'queue_music')}</span>
+        <div style="min-width:0"><div class="nm">${esc(p.name)}</div>
+        <div class="muted">${fmtNum(p.tracks)} song${p.tracks === 1 ? '' : 's'} · ${p.public ? 'public' : 'private'}${p.share_id ? ' · shared' : ''}</div></div>
+      </div>`).join('')}</div>` : '<div class="empty-line">No playlists yet.</div>'}
+    </div>
+    ${(d.prefs && (d.prefs.artists || []).length) ? `<div class="sec"><h3><span class="ico">favorite</span>Favourite artists</h3>
+      <div class="muted">${esc((d.prefs.artists || []).join(', '))}</div></div>` : ''}`;
+
+  const banned = status === 'banned', off = status === 'deactivated' || status === 'deleted';
+  $('#userModalFoot').innerHTML = `
+    ${banned ? `<button class="btn" data-dact="unban"><span class="ico">lock_open</span>Unban</button>`
+             : `<button class="btn btn-danger" data-dact="ban"><span class="ico">block</span>Ban</button>`}
+    ${off ? `<button class="btn" data-dact="activate"><span class="ico">how_to_reg</span>Reactivate</button>`
+          : `<button class="btn" data-dact="deactivate"><span class="ico">pause_circle</span>Deactivate</button>`}
+    <button class="btn" data-dact="reset"><span class="ico">restart_alt</span>Reset taste</button>
+    <button class="btn btn-danger" data-dact="delete"><span class="ico">delete</span>Delete</button>
+    <button class="btn" data-dclose="1"><span class="ico">close</span>Close</button>`;
+}
+
+/* ---------- audit log ---------- */
+async function loadAuditCount() {
+  try {
+    const d = await api('/api/admin/audit?per_page=5&page=1');
+    $('#auditCount').textContent = fmtNum(d.total);
+  } catch (_) {}
+}
+
+function renderAuditActions(list) {
+  const sel = $('#auditAction'), cur = audit.action;
+  sel.innerHTML = '<option value="">All actions</option>' +
+    list.map(a => `<option value="${esc(a.action)}">${esc(a.action)} (${fmtNum(a.count)})</option>`).join('');
+  sel.value = cur;
+  if (sel.value !== cur) sel.value = '';
+}
+
+function auditSummary(detail) {
+  if (!detail || typeof detail !== 'object') return '';
+  const bits = [];
+  if (detail.label) bits.push(detail.label);
+  if (detail.count != null) bits.push(`${detail.count} account(s)`);
+  if (detail.rows != null) bits.push(`${detail.rows} row(s)`);
+  if (detail.status) bits.push('→ ' + detail.status);
+  if (detail.error) bits.push('error: ' + detail.error);
+  if (detail.filters && (detail.filters.q || detail.filters.status)) {
+    bits.push('filter: ' + [detail.filters.q, detail.filters.status].filter(Boolean).join(' / '));
+  }
+  if (!bits.length) {
+    Object.keys(detail).slice(0, 3).forEach(k => bits.push(`${k}=${JSON.stringify(detail[k])}`));
+  }
+  return bits.join(' · ');
+}
+
+async function loadAudit() {
+  const p = new URLSearchParams();
+  p.set('page', audit.page); p.set('per_page', audit.perPage);
+  if (audit.q) p.set('q', audit.q);
+  if (audit.action) p.set('action', audit.action);
+  try {
+    const d = await api('/api/admin/audit?' + p.toString());
+    audit.page = d.page; audit.pages = d.pages; audit.total = d.total;
+    $('#auditTotal').textContent = `${fmtNum(d.total)} entr${d.total === 1 ? 'y' : 'ies'}`;
+    $('#auditCount').textContent = fmtNum(d.total);
+    renderAuditActions(d.actions || []);
+    const body = $('#auditRows'), entries = d.entries || [];
+    if (!entries.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty-row">Nothing logged yet. Every ban, delete, bulk action, export and maintenance run shows up here.</td></tr>';
+    } else {
+      body.innerHTML = entries.map(x => {
+        const write = !String(x.action).startsWith('export') && !String(x.action).startsWith('maintenance');
+        const target = (x.detail && x.detail.label) ? x.detail.label : (x.target || '—');
+        return `<tr>
+          <td><b>${esc(fmtDate(x.at))}</b><div class="muted">${esc(fmtTime(x.at))}</div></td>
+          <td><span class="pill act${write ? ' write' : ''}">${esc(x.action)}</span></td>
+          <td><div class="nm" style="font-weight:800">${esc(target)}</div>${x.detail && x.detail.label && x.target ? `<div class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(x.target)}</div>` : ''}</td>
+          <td class="muted" style="max-width:360px">${esc(auditSummary(x.detail))}</td>
+          <td class="muted">${esc(x.ip || '—')}</td>
+          <td>${x.ok ? '<span class="pill active">ok</span>' : '<span class="pill banned">failed</span>'}</td>
+        </tr>`;
+      }).join('');
+    }
+    $('#auditPager').innerHTML = pagerHtml(d.page, d.pages, 'apg');
+  } catch (e) { toast(e.message, true); }
+}
+
+let auditTimer = 0;
+$('#auditSearch').addEventListener('input', e => {
+  audit.q = e.target.value.trim();
+  clearTimeout(auditTimer);
+  auditTimer = setTimeout(() => { audit.page = 1; loadAudit(); }, 280);
+});
+$('#auditAction').addEventListener('change', e => {
+  audit.action = e.target.value; audit.page = 1; loadAudit();
+});
+$('#auditRefresh').addEventListener('click', () => loadAudit());
+$('#auditPager').addEventListener('click', e => {
+  const b = e.target.closest('[data-apg]');
+  if (!b) return;
+  audit.page = Number(b.dataset.apg) || 1;
+  loadAudit();
+});
+
+/* ---------- library manager ---------- */
+const lib = { q: '', filter: 'all', page: 1, perPage: 25, pages: 1, total: 0 };
+let libTimer = 0;
+
+async function loadLibrary() {
+  const p = new URLSearchParams({ page: lib.page, per_page: lib.perPage });
+  if (lib.q) p.set('q', lib.q);
+  if (lib.filter && lib.filter !== 'all') p.set('filter', lib.filter);
+  try {
+    const d = await api('/api/admin/library?' + p.toString());
+    lib.page = d.page; lib.pages = d.pages; lib.total = d.total;
+    const c = d.counts || {}, sel = $('#libFilter');
+    $('#libCount').textContent = `${fmtNum(d.total)} track${d.total === 1 ? '' : 's'}`;
+    sel.options[0].textContent = `All tracks (${fmtNum(c.present || 0)})`;
+    sel.options[1].textContent = `Duplicates (${fmtNum(c.dupes || 0)})`;
+    sel.options[2].textContent = `Missing files (${fmtNum(c.missing || 0)})`;
+    sel.options[3].textContent = `No cover art (${fmtNum(c.nocover || 0)})`;
+    renderLibrary(d.tracks || []);
+    $('#libPager').innerHTML = pagerHtml(d.page, d.pages, 'lpg');
+  } catch (e) { toast(e.message, true); }
+  if (lib.filter === 'dupes') loadDupeGroups(); else $('#libDupes').classList.add('hidden');
+}
+
+function renderLibrary(tracks) {
+  const body = $('#libRows');
+  if (!tracks.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty-row">No tracks match this filter.</td></tr>';
+    return;
+  }
+  body.innerHTML = tracks.map(t => {
+    const flags = [];
+    if (!t.exists) flags.push('<span class="flag bad">missing file</span>');
+    if ((t.dupes || 0) > 1) flags.push(`<span class="flag warn">${t.dupes}× copy</span>`);
+    if (!t.has_cover) flags.push('<span class="flag warn">no art</span>');
+    if (t.present) flags.push('<span class="flag ok">indexed</span>');
+    return `<tr data-path="${esc(t.path)}">
+      <td><div class="t-main"><div class="nm">${esc(t.title || t.name || '—')}</div><div class="pth">${esc(t.path)}</div></div></td>
+      <td><span class="muted">${esc(t.artist || 'Unknown artist')}${t.album ? ' · ' + esc(t.album) : ''}</span></td>
+      <td class="muted">${esc(fmtLen(t.duration))}</td>
+      <td class="muted">${esc(fmtBytes(t.size))}</td>
+      <td>${flags.join('') || '<span class="muted">—</span>'}</td>
+      <td><div class="row-acts">
+        <button class="act" data-lib="metadata" title="Re-read tags"><span class="ico">sync</span></button>
+        <button class="act" data-lib="art" title="Re-fetch cover art"><span class="ico">image</span></button>
+        <button class="act" data-lib="lyrics" title="Re-fetch lyrics"><span class="ico">lyrics</span></button>
+        <button class="act danger" data-lib="delete" title="Delete track"><span class="ico">delete</span></button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadDupeGroups() {
+  const box = $('#libDupes');
+  try {
+    const d = await api('/api/admin/library/duplicates');
+    const groups = d.groups || [];
+    if (!groups.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="dupe-head"><span class="ico">content_copy</span>${fmtNum(d.total)} duplicate group(s) · ${fmtBytes(d.redundant_bytes)} in redundant copies</div>` +
+      groups.slice(0, 20).map(g => `<div class="dupe-group">
+        <div class="dh"><span>${esc(g.title)}</span><span class="muted">${esc(g.artist || 'Unknown artist')} · ${g.count} files</span></div>
+        ${g.tracks.map((t, i) => `<div class="dt">
+          <span class="pth" style="max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.path)}</span>
+          ${i === 0 ? '<span class="keep">keep</span>' : `<button class="act danger" data-lib="delete" data-dup="${esc(t.path)}" title="Delete this copy"><span class="ico">delete</span></button>`}
+          <span class="sz">${fmtBytes(t.size)}</span>
+        </div>`).join('')}
+      </div>`).join('');
+  } catch (e) { box.classList.add('hidden'); }
+}
+
+$('#libSearch').addEventListener('input', e => {
+  lib.q = e.target.value.trim();
+  clearTimeout(libTimer);
+  libTimer = setTimeout(() => { lib.page = 1; loadLibrary(); }, 280);
+});
+$('#libFilter').addEventListener('change', e => { lib.filter = e.target.value; lib.page = 1; loadLibrary(); });
+$('#libReload').addEventListener('click', () => loadLibrary());
+$('#libPager').addEventListener('click', e => {
+  const b = e.target.closest('[data-lpg]');
+  if (!b) return;
+  lib.page = Number(b.dataset.lpg) || 1;
+  loadLibrary();
+});
+
+async function libraryClick(e) {
+  const btn = e.target.closest('[data-lib]');
+  if (!btn) return;
+  const path = btn.dataset.dup || (btn.closest('tr[data-path]') || { dataset: {} }).dataset.path;
+  if (!path) return;
+  const action = btn.dataset.lib;
+  if (action === 'delete') {
+    const withFile = $('#libDeleteFile').checked;
+    const tail = withFile ? ' and delete the audio file from disk' : ' from the library (the file stays on disk)';
+    if (!confirm(`Remove “${path}”${tail}?`)) return;
+    btn.disabled = true;
+    try {
+      const d = await post('/api/admin/library/delete', { path, delete_file: withFile });
+      toast(`Removed — ${fmtNum(d.playlists || 0)} playlist entr${d.playlists === 1 ? 'y' : 'ies'} cleaned.`);
+      await loadLibrary(); loadStats(); loadAuditCount();
+    } catch (ex) { toast(ex.message, true); btn.disabled = false; }
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const d = await post('/api/admin/library/refetch', { path, scope: action });
+    const bits = [];
+    if (d.art != null) bits.push(d.art ? 'cover art updated' : 'no artwork found');
+    if (d.lyrics) bits.push(d.lyrics.found ? `lyrics found (${d.lyrics.source})` : 'no lyrics found');
+    if (d.metadata) bits.push(`tags read: ${d.metadata.title}`);
+    toast(bits.join(' · ') || 'Done');
+    await loadLibrary();
+    loadAuditCount();
+  } catch (ex) { toast(ex.message, true); btn.disabled = false; }
+}
+$('#libRows').addEventListener('click', libraryClick);
+$('#libDupes').addEventListener('click', libraryClick);
+
+/* ---------- live activity + job health ---------- */
+let healthTimer = 0, healthBusy = false;
+
+function startHealthLive() {
+  stopHealthLive();
+  if (!$('#healthLive').checked) return;
+  healthTimer = setInterval(() => { if (!document.hidden) loadHealth(); }, 5000);
+}
+function stopHealthLive() {
+  clearInterval(healthTimer);
+  healthTimer = 0;
+}
+$('#healthLive').addEventListener('change', () => { if (state.tab === 'health') startHealthLive(); });
+$('#healthReload').addEventListener('click', () => loadHealth());
+
+async function loadHealth() {
+  if (healthBusy) return;
+  healthBusy = true;
+  try {
+    const d = await api('/api/admin/health');
+    renderHealth(d);
+  } catch (e) { toast(e.message, true); }
+  finally { healthBusy = false; }
+}
+
+function renderHealth(d) {
+  const snap = d.snapshot || {}, libStats = snap.library || {}, c = d.counts || {};
+  $('#healthMeta').textContent = `uptime ${fmtDur(snap.uptime || 0)}${snap.scanning ? ' · scanning library' : ''}`;
+  $('#healthFacts').innerHTML = [
+    ['memory', 'Active jobs', fmtNum(snap.jobs_running || 0), `${fmtNum(snap.downloads_busy || 0)} download(s) in flight`],
+    ['error', 'Failed downloads', fmtNum(c.download_failed || 0), 'since this server started'],
+    ['speed', 'Rate-limit hits', fmtNum(c.rate_limit || 0), '429s handed out'],
+    ['warning', 'Job errors', fmtNum(c.job_failed || 0), 'imports that failed']
+  ].map(([i, l, v, sub]) => `<div class="fact"><span>${esc(l)}</span><b>${v}</b>
+      <div class="muted" style="font-size:10.5px">${esc(sub)}</div></div>`).join('');
+
+  $('#healthWorkers').innerHTML = (d.workers || []).map(w => {
+    const cls = w.paused ? 'deactivated' : (w.status === 'error' ? 'banned' : 'active');
+    return `<div class="wcard">
+      <div class="wh"><span class="nm">${esc(String(w.name).replace(/_/g, ' '))}</span>
+        <span class="pill ${cls}">${esc(w.paused ? 'paused' : (w.status || 'idle'))}</span>
+        <button class="btn" data-worker="${esc(w.name)}" data-pause="${w.paused ? '0' : '1'}">${w.paused ? 'Resume' : 'Pause'}</button>
+      </div>
+      <div class="wmeta">
+        <span>${fmtNum(w.ticks)} pass(es)</span>
+        <span>${w.last ? 'last ' + esc(fmtAgo(w.last)) : 'not run yet'}</span>
+        <span>${fmtNum(w.errors)} error(s)</span>
+      </div>
+      ${w.note ? `<div class="wmeta"><span>${esc(w.note)}</span></div>` : ''}
+      ${w.error ? `<div class="werr">${esc(w.error)}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  // Don't rebuild the settings inputs while the admin is typing in one.
+  const active = document.activeElement;
+  const editing = active && active.closest && active.closest('#healthSettings');
+  if (!editing) {
+    $('#healthSettings').innerHTML = (d.settings || []).map(s => `<div class="setrow">
+      <div class="lab">${esc(s.label)}<span>${esc(s.unit)} · ${fmtNum(s.min)}–${fmtNum(s.max)}</span></div>
+      <input type="number" id="set-${esc(s.key)}" value="${Number(s.value) || 0}" min="${s.min}" max="${s.max}" step="1">
+      <button class="btn" data-setting="${esc(s.key)}">Save</button>
+    </div>`).join('');
+  }
+
+  const events = d.events || [];
+  $('#healthEvents').innerHTML = events.length ? events.map(ev => `<tr>
+      <td><b>${esc(fmtDate(ev.at))}</b><div class="muted">${esc(fmtTime(ev.at))}</div></td>
+      <td><span class="pill act">${esc(ev.kind)}</span></td>
+      <td class="muted" style="max-width:420px">${esc(JSON.stringify(ev.detail || {}))}</td>
+      <td>${ev.ok ? '<span class="pill active">ok</span>' : '<span class="pill banned">failed</span>'}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="4" class="empty-row">Nothing yet — failed downloads, rate limits and worker errors show up here.</td></tr>';
+}
+
+$('#panelHealth').addEventListener('click', async e => {
+  const wb = e.target.closest('[data-worker]');
+  if (wb) {
+    wb.disabled = true;
+    try {
+      const d = await post('/api/admin/health/worker', { name: wb.dataset.worker, paused: wb.dataset.pause === '1' });
+      toast(d.message || 'Done');
+      await loadHealth(); loadAuditCount();
+    } catch (ex) { toast(ex.message, true); wb.disabled = false; }
+    return;
+  }
+  const sb = e.target.closest('[data-setting]');
+  if (!sb) return;
+  const key = sb.dataset.setting, input = document.getElementById('set-' + key);
+  if (!input) return;
+  sb.disabled = true;
+  try {
+    const d = await post('/api/admin/health/settings', { key, value: Number(input.value) });
+    toast(d.message || 'Saved');
+    await loadHealth(); loadAuditCount();
+  } catch (ex) { toast(ex.message, true); sb.disabled = false; }
+});
+
+document.querySelectorAll('[data-maint]').forEach(b => b.addEventListener('click', async () => {
+  b.disabled = true;
+  try {
+    const d = await post('/api/admin/maintenance', { action: b.dataset.maint });
+    toast(d.message || 'Done');
+    loadAuditCount();
+    if (state.tab === 'audit') loadAudit();
+  } catch (ex) { toast(ex.message, true); }
+  finally { b.disabled = false; }
+}));
+
+(async () => {
+  try {
+    const s = await api('/api/admin/session');
+    if (s.logged_in) showDash(); else showLogin();
+  } catch (_) { showLogin(); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+services:
+  evomusic:
+    build: .
+    image: evomusic:v4
+    container_name: evomusic
+    restart: unless-stopped
+    ports:
+      - "6769:6769"
+    environment:
+      PORT: "6769"
+      MUSIC_ROOT: /app/music
+      EVO_DB: /app/data/.evolution.db
+      YTDLP_COOKIES_FILE: ${YTDLP_COOKIES_FILE:-}
+    volumes:
+      - evomusic_music:/app/music
+      - evomusic_data:/app/data
+      - ./.env:/app/.env
+      - ./.evolution_secret:/app/.evolution_secret
+  # Lavalink is a local service for Discord voice clients; it is not the browser audio transport.
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4
+    container_name: evomusic-lavalink
+    restart: unless-stopped
+    environment:
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_SERVER_PASSWORD:-musify-local-only}
+      JAVA_TOOL_OPTIONS: "-Xms128M -Xmx512M"
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    ports:
+      - "127.0.0.1:2333:2333"
+
+# Reuse the volumes the live deployment already owns, so upgrading never loses the
+# library, database or uploaded covers.
+volumes:
+  evomusic_music:
+    external: true
+  evomusic_data:
+    external: true

@@ -1,0 +1,7 @@
+flask
+requests
+mutagen
+yt-dlp
+spotdl
+pypresence
+psutil

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<title>Musify</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Musify">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0">
+<link rel="stylesheet" href="/css/app.css">
+
+<script src="/js/theme-init.js"></script>
+</head>
+<body>
+<div id="bgLayer"></div>
+<canvas id="viz"></canvas>
+<div id="toast-container"></div>
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-card">
+    <span class="side-ico">cloud_upload</span>
+    <h3>Drop to add music</h3>
+    <p>Any audio file — it lands in your library and the open playlist.</p>
+  </div>
+</div>
+<input type="file" id="songPick" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus,.aac" multiple hidden>
+<input type="file" id="plCoverFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+<div class="backdrop" id="backdrop"></div>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-top">
+      <div class="brand">
+        <div class="brand-icon" id="brandIcon"></div>
+        <div class="brand-text">Musify</div>
+      </div>
+      <div class="side-nav">
+        <button class="side-item active" id="homeBtn"></button>
+        <button class="side-item" id="likedBtn"></button>
+        <button class="side-item" id="spotifyBtn"></button>
+      </div>
+    </div>
+    <div class="side-lib">
+    <div class="side-heading">Your Library <button class="icon-btn" id="newPlBtn" style="width:28px;height:28px;background:none" title="New playlist"></button></div>
+    <div class="side-pl" id="plList"></div>
+    <div class="side-user">
+      <button class="sign-in" id="signInBtn" type="button" style="display:none"><span class="side-ico">login</span>Sign in</button>
+      <button class="user-chip" id="userChip" style="display:none">
+        <div class="avatar" id="userAvatar"></div>
+        <div class="nm" id="userName">You</div>
+        <span class="side-ico" style="font-size:20px;color:var(--text-3)">more_horiz</span>
+      </button>
+      <div class="user-menu" id="userMenu">
+        <button id="menuMobile"><span class="side-ico">smartphone</span>Download mobile app</button>
+        <button id="menuSettings"><span class="side-ico">settings</span>Settings</button>
+        <button id="menuHelp"><span class="side-ico">help</span>Help &amp; Feedback</button>
+        <button id="menuLogout" class="danger"><span class="side-ico">logout</span>Log out</button>
+      </div>
+    </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Menu"><span class="side-ico">menu</span></button>
+      <div class="top-title" id="topTitle">Your Library</div>
+      <!-- From Uiverse.io by LightAndy1 - https://uiverse.io/LightAndy1/funny-cougar-97; MIT License, Copyright (c) alexruix (Alex Ruiz), LightAndy1 (Andy) -->
+      <div class="search-wrap rw-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="rw-search-icon"><g><path d="M21.53 20.47l-3.66-3.66C19.195 15.24 20 13.214 20 11c0-4.97-4.03-9-9-9s-9 4.03-9 9 4.03 9 9 9c2.215 0 4.24-.804 5.808-2.13l3.66 3.66c.147.146.34.22.53.22s.385-.073.53-.22c.295-.293.295-.767.002-1.06zM3.5 11c0-4.135 3.365-7.5 7.5-7.5s7.5 3.365 7.5 7.5-3.365 7.5-7.5 7.5-7.5-3.365-7.5-7.5z"></path></g></svg>
+        <input id="search" class="rw-search-input" type="search" aria-label="Search music" placeholder="Songs, artists, lyrics · @listeners" autocomplete="off" spellcheck="false">
+        <button class="search-clear" id="searchClearBtn" type="button" aria-label="Clear search" title="Clear search" hidden><span class="side-ico">close</span></button>
+      </div>
+      <button class="icon-btn" id="settingsBtn" title="Settings"><span class="side-ico">settings</span></button>
+    </div>
+
+    <div class="search-history" id="searchHistory"></div>
+    <nav class="search-nav" id="searchNav" aria-label="Search result sections">
+      <button class="search-nav-item active" type="button" data-search-target="library" aria-controls="tracks">
+        <span class="side-ico" aria-hidden="true">library_music</span>Library
+        <span class="search-nav-count" id="libraryResultCount">0</span>
+      </button>
+      <button class="search-nav-item" type="button" data-search-target="explore" aria-controls="onlineWrap">
+        <span class="side-ico" aria-hidden="true">travel_explore</span>Explore
+        <span class="search-nav-count" id="exploreResultCount">0</span>
+      </button>
+      <button class="search-nav-item" type="button" data-search-target="lyrics" aria-controls="lyricsWrap">
+        <span class="side-ico" aria-hidden="true">lyrics</span>Lyrics
+        <span class="search-nav-count" id="lyricsResultCount">0</span>
+      </button>
+    </nav>
+
+    <div id="playlistHero" style="display:none">
+      <div class="hero">
+        <div class="hero-art" id="heroArt"></div>
+        <div style="min-width:0">
+          <div class="hero-kind">Playlist</div>
+          <h1 id="heroTitle">Playlist</h1>
+          <div class="hero-meta" id="heroMeta"></div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="playAllBtn"><span class="side-ico">play_arrow</span>Play</button>
+            <details class="playlist-actions" id="playlistActions" style="display:none">
+              <summary class="btn btn-ghost"><span class="side-ico">more_horiz</span>Options</summary>
+              <div class="playlist-actions-menu" aria-label="Playlist options">
+                <button class="btn btn-ghost" id="plCoverBtn" type="button"><span class="side-ico">add_photo_alternate</span>Change cover</button>
+                <button class="btn btn-ghost" id="plShareBtn" type="button"><span class="side-ico">share</span>Share playlist</button>
+                <button class="btn btn-ghost" id="plPrivacyBtn" type="button"><span class="side-ico">public</span>Make private</button>
+                <button class="btn btn-ghost" id="plRename" type="button"><span class="side-ico">edit</span>Rename playlist</button>
+                <button class="btn btn-danger" id="plDelete" type="button" title="Permanently delete this playlist"><span class="side-ico">delete_forever</span>Delete playlist</button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="shelf-panel" id="upNextPanel" style="display:none">
+      <div class="shelf"><h3><span class="side-ico">queue_music</span>Up next</h3><span class="set-sub" id="upNextSub" style="margin:0"></span></div>
+      <div class="card-grid" id="upNextGrid"></div>
+    </section>
+
+    <section class="shelf-panel" id="recentPanel" style="display:none">
+      <div class="shelf"><h3><span class="side-ico">history</span>Recently played</h3><span class="set-sub" id="recentSub" style="margin:0"></span></div>
+      <div class="card-grid" id="recentGrid"></div>
+    </section>
+
+    <section class="shelf-panel" id="peopleWrap" style="display:none">
+      <div class="shelf"><h3><span class="side-ico">group</span>Listeners</h3><span class="set-sub" id="peopleSub" style="margin:0"></span></div>
+      <div class="people-search"><span class="side-ico">search</span><input id="peopleSearch" type="text" placeholder="Search people by username…" autocomplete="off" spellcheck="false"></div>
+      <div class="people-grid" id="peopleResults"></div>
+      <div id="personPane" style="display:none"></div>
+    </section>
+
+    <div class="library-results-heading" id="libraryResultsHeading">
+      <span>In your library</span><span class="library-results-count" aria-live="polite"></span>
+    </div>
+    <div class="list-head">
+      <div>#</div><div>Title</div><div class="t-dur" style="text-align:right">Time</div><div></div>
+    </div>
+    <div id="tracks" aria-live="polite" aria-busy="false"></div>
+    <div id="onlineWrap" class="online-wrap" aria-live="polite" aria-busy="false" style="display:none"></div>
+    <div id="lyricsWrap" class="online-wrap lyrics-results" aria-live="polite" aria-busy="false" style="display:none"></div>
+
+    <section class="shelf-panel shelf-bottom" id="recPanel">
+      <div class="shelf"><h3><span class="side-ico">auto_awesome</span>Made for you</h3>
+        <button class="icon-btn" id="recRefresh" style="width:30px;height:30px" title="Refresh recommendations"><span class="side-ico" style="font-size:18px">refresh</span></button>
+      </div>
+      <div class="shelf-sub" id="recSub">Learning your taste — new picks download automatically.</div>
+      <div class="card-grid" id="recGrid"></div>
+      <div class="shelf-empty" id="recEmpty" style="display:none"></div>
+    </section>
+  </main>
+
+  <aside class="np-panel" id="npPanel" aria-label="Now playing">
+    <div class="np-head">
+      <div class="np-art" id="npArt"></div>
+      <div class="np-meta">
+        <div class="np-title" id="npTitle">Nothing playing</div>
+        <div class="np-artist" id="npArtist">Pick a song to see its lyrics</div>
+      </div>
+      <button class="np-close" id="npClose" title="Close now playing view"><span class="side-ico">close</span></button>
+    </div>
+    <div class="np-card np-lyrics">
+      <div class="np-card-label"><span>Lyrics</span><span id="npSource"></span></div>
+      <div class="np-lyrics-body" id="npBody"><div class="np-msg">Play a song and its lyrics appear here, in sync with the music.</div></div>
+    </div>
+    <div class="np-card np-about" id="npAbout"></div>
+  </aside>
+</div>
+
+<!-- Player -->
+<div class="player" role="region" aria-label="Playback controls" aria-hidden="true" inert>
+  <div class="now">
+    <div class="now-art" id="nowArt"></div>
+    <div style="min-width:0">
+      <div class="now-title" id="nowTitle">Nothing playing</div>
+      <div class="now-artist" id="nowArtist">Pick a song to start</div>
+    </div>
+    <button class="ctl like-now" id="likeBtn" title="Save to Liked Songs"><span class="side-ico">favorite_border</span></button>
+  </div>
+  <div class="controls">
+    <div class="ctl-row">
+      <button class="ctl" id="shuffleBtn" title="Shuffle (S)" aria-label="Shuffle"><span class="side-ico">shuffle</span></button>
+      <button class="ctl" id="prevBtn" title="Previous track (Shift + Left)" aria-label="Previous track"><span class="side-ico">skip_previous</span></button>
+      <button class="play-btn" id="playBtn" title="Play or pause (Space)" aria-label="Play or pause"><span class="side-ico">play_arrow</span></button>
+      <button class="ctl" id="nextBtn" title="Next track (Shift + Right)" aria-label="Next track"><span class="side-ico">skip_next</span></button>
+      <button class="ctl" id="repeatBtn" title="Repeat (R)" aria-label="Repeat"><span class="side-ico">repeat</span></button>
+    </div>
+    <div class="seek-row">
+      <span class="time" id="curTime">0:00</span>
+      <div class="slider" id="seek" role="slider" tabindex="0" aria-label="Seek through track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="slider-track"><div class="slider-fill" id="seekFill"></div></div></div>
+      <span class="time" id="durTime">0:00</span>
+    </div>
+  </div>
+  <div class="right">
+    <button class="ctl" id="npBtn" title="Now playing view"><span class="side-ico">view_sidebar</span></button>
+    <button class="ctl" id="lyricsBtn" title="Lyrics"><span class="side-ico">lyrics</span></button>
+    <button class="ctl" id="vizBtn" title="Visualiser"><span class="side-ico">equalizer</span></button>
+    <button class="ctl" id="popoutBtn" title="Pop out player"><span class="side-ico">open_in_new</span></button>
+    <button class="ctl" id="shortcutsBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span class="side-ico">keyboard</span></button>
+    <button class="ctl" id="volBtn" title="Mute (M)" aria-label="Mute"><span class="side-ico">volume_up</span></button>
+    <div class="slider vol" id="vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="slider-track"><div class="slider-fill" id="volFill" style="width:100%"></div></div></div>
+  </div>
+</div>
+
+<!-- Floating pop-out player -->
+<div class="popout-card" id="popoutCard" role="dialog" aria-label="Pop-out player">
+  <div class="pc-grab" id="pcGrab"><span class="side-ico">drag_indicator</span><button id="pcClose" title="Close"><span class="side-ico">close</span></button></div>
+  <div class="pc-main">
+    <div class="pc-art" id="pcArt"></div>
+    <div class="pc-info"><div class="pc-title" id="pcTitle">Nothing playing</div><div class="pc-artist" id="pcArtist">Pick a song to start</div></div>
+  </div>
+  <div class="pc-bar"><div class="pc-fill" id="pcFill"></div></div>
+  <div class="pc-controls">
+    <button id="pcPrev" title="Previous"><span class="side-ico">skip_previous</span></button>
+    <button id="pcPlay" class="pc-play" title="Play/Pause"><span class="side-ico">play_arrow</span></button>
+    <button id="pcNext" title="Next"><span class="side-ico">skip_next</span></button>
+    <span class="pc-time" id="pcTime">0:00 / 0:00</span>
+  </div>
+</div>
+
+<!-- Spotify import -->
+<div class="modal-backdrop" id="spotifyModal"><div class="modal">
+  <h2>Import from Spotify <button class="close-x" id="spotifyClose"><span class="side-ico">close</span></button></h2>
+  <p>Paste a public Spotify playlist link. Musify downloads each song and creates a playlist with the same name.</p>
+  <input id="spotifyUrl" type="url" placeholder="https://open.spotify.com/playlist/…">
+  <div class="modal-actions"><button class="btn btn-ghost" id="spotifyCancel">Cancel</button><button class="btn btn-primary" id="spotifyGo">Import</button></div>
+</div></div>
+
+<!-- Playlist create / edit -->
+<div class="modal-backdrop" id="plModal"><div class="modal">
+  <h2 id="plTitle">New playlist</h2>
+  <input id="plName" type="text" maxlength="60" placeholder="Playlist name">
+  <div class="modal-actions"><button class="btn btn-ghost" id="plCancel">Cancel</button><button class="btn btn-primary" id="plCreate">Save</button></div>
+</div></div>
+
+<div class="modal-backdrop" id="plDeleteModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plDeleteTitle" aria-describedby="plDeleteMessage">
+    <h2 id="plDeleteTitle">Delete playlist?</h2>
+    <p id="plDeleteMessage"></p>
+    <div id="plDeleteError" class="delete-error" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="plDeleteCancel" type="button">Cancel</button>
+      <button class="btn btn-danger" id="plDeleteConfirm" type="button"><span class="side-ico">delete_forever</span>Delete playlist</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / move to playlist -->
+<div class="modal-backdrop" id="addPlModal"><div class="modal">
+  <h2>Add to playlist <button class="close-x" id="addPlClose"><span class="side-ico">close</span></button></h2>
+  <p id="addPlSong"></p>
+  <div id="addPlList"></div>
+</div></div>
+
+<!-- Song detail -->
+<div class="modal-backdrop" id="detailModal"><div class="modal">
+  <h2>Song details <button class="close-x" id="detailClose"><span class="side-ico">close</span></button></h2>
+  <div class="profile-block">
+    <div class="now-art" id="detailArt" style="width:80px;height:80px;border-radius:14px"></div>
+    <div style="min-width:0">
+      <div class="now-title" id="detailTitle" style="font-size:20px"></div>
+      <div class="t-artist" id="detailArtist" style="font-size:14px"></div>
+    </div>
+  </div>
+  <div id="detailFacts"></div>
+  <div class="modal-actions"><button class="btn btn-ghost" id="detailLyrics">Lyrics</button><button class="btn btn-ghost" id="detailCover">Find cover art</button><button class="btn btn-ghost" id="detailAdd">Add to playlist</button><button class="btn btn-primary" id="detailPlay">Play</button></div>
+</div></div>
+
+<!-- Lyrics -->
+<div class="modal-backdrop" id="lyricsModal"><div class="modal wide">
+  <h2>Lyrics <button class="close-x" id="lyricsClose"><span class="side-ico">close</span></button></h2>
+  <div class="lyrics-head">
+    <div class="now-art" id="lyricsArt"></div>
+    <div style="min-width:0"><div class="now-title" id="lyricsTitle" style="font-size:18px"></div><div class="t-artist" id="lyricsArtist"></div></div>
+  </div>
+  <div class="set-sub" id="lyricsSource" style="min-height:16px;margin:0 0 8px"></div>
+  <div class="lyrics-box" id="lyricsBody"></div>
+</div></div>
+
+<!-- Share playlist -->
+<div class="modal-backdrop" id="shareModal"><div class="modal">
+  <h2>Share playlist <button class="close-x" id="shareClose"><span class="side-ico">close</span></button></h2>
+  <p id="shareSub">Anyone with this link can listen. They don’t need an account.</p>
+  <div class="share-row"><input id="shareUrl" readonly><button class="btn btn-primary" id="shareCopy">Copy</button></div>
+  <div class="link-note" id="shareNote"></div>
+  <div class="modal-actions"><button class="btn btn-ghost" id="sharePrivate">Make private</button><button class="btn btn-ghost" id="shareOpen">Open link</button><button class="btn btn-primary" id="shareDone">Done</button></div>
+</div></div>
+
+<!-- Settings -->
+<div class="modal-backdrop" id="settingsModal"><div class="modal wide">
+  <h2>Settings <button class="close-x" id="settingsClose"><span class="side-ico">close</span></button></h2>
+  <div class="set-shell">
+    <div class="set-tabs">
+      <button class="set-tab on" data-tab="general"><span class="side-ico">settings</span>General</button>
+      <button class="set-tab" data-tab="profile"><span class="side-ico">person</span>Profile</button>
+      <button class="set-tab" data-tab="data"><span class="side-ico">database</span>Data</button>
+      <button class="set-tab" data-tab="about"><span class="side-ico">info</span>About</button>
+    </div>
+    <div>
+      <div class="set-pane on" data-pane="general">
+        <div class="set-label">Theme</div>
+        <div class="theme-cards">
+          <button class="theme-card" data-theme="dark"><span class="side-ico">dark_mode</span>SoundCloud · Dark</button>
+        </div>
+        <div class="set-label">Accent colour</div>
+        <div class="swatches" id="accentSwatches"></div>
+        <div class="set-label">Language</div>
+        <div class="set-row"><span class="lbl">Language</span>
+          <select class="sel" id="langSel"><option value="system">System</option><option>English</option><option>Urdu</option><option>Hindi</option><option>Punjabi</option><option>Arabic</option><option>Spanish</option><option>Korean</option><option>Japanese</option></select>
+        </div>
+        <div class="set-row"><span class="lbl">Voice</span>
+          <select class="sel" id="voiceSel"><option>Mira</option><option>Atlas</option><option>Nova</option><option>Juno</option></select>
+        </div>
+        <div class="set-row"><span class="lbl">Visualiser</span><button class="btn btn-ghost" id="setVizBtn">Toggle</button></div>
+        <div class="set-row"><span class="lbl">Sleep timer</span>
+          <select class="sel" id="sleepSel"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option><option value="track">End of track</option></select>
+        </div>
+        <div class="set-label" style="margin-top:18px">Discord Rich Presence</div>
+        <p class="set-sub">Paste your Discord application ID (Developer Portal → your app → Application ID). Musify reconnects automatically when Discord is open.</p>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="discordId" class="sel" inputmode="numeric" placeholder="123456789012345678" style="flex:1;min-width:0">
+          <button class="btn btn-primary" id="discordSave">Enable</button>
+        </div>
+        <div class="set-sub" id="discordStatus" style="min-height:18px">Checking…</div>
+      </div>
+      <div class="set-pane" data-pane="profile">
+        <div class="profile-block">
+          <div class="avatar" id="setAvatar"></div>
+          <div>
+            <div style="font-weight:800" id="setDisplay"></div>
+            <div class="t-artist" id="setUsername"></div>
+          </div>
+        </div>
+        <button class="btn btn-ghost" id="avatarPickBtn">Upload picture</button>
+        <button class="btn btn-danger" id="avatarRemoveBtn"><span class="side-ico">delete</span>Remove picture</button>
+        <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+        <label class="field-label">Display name</label>
+        <input id="displayInput" type="text" maxlength="40" placeholder="Your name">
+        <label class="field-label">Username</label>
+        <input id="usernameInput" type="text" maxlength="20" placeholder="3–20 chars: a–z, 0–9, _">
+        <div id="profileError" style="color:#ff5670;font-size:12.5px;font-weight:700;min-height:16px"></div>
+        <div class="modal-actions"><button class="btn btn-primary" id="profileSave">Save profile</button></div>
+        <div class="password-setup" id="passwordSetup" hidden>
+          <div class="set-label">Create a local password</div>
+          <p class="set-sub">Add username and password sign-in to keep access to this account after signing out.</p>
+          <label class="field-label" for="passwordSetupUsername">Username</label>
+          <input id="passwordSetupUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">
+          <label class="field-label" for="passwordSetupValue">New password</label>
+          <input id="passwordSetupValue" type="password" autocomplete="new-password" maxlength="128">
+          <p class="set-sub">Use 8–128 characters.</p>
+          <div id="passwordSetupError" class="auth-error" role="alert" aria-live="polite"></div>
+          <button class="btn btn-primary" id="passwordSetupSave" type="button">Set password</button>
+        </div>
+      </div>
+      <div class="set-pane" data-pane="data">
+        <div class="set-label">Your data</div>
+        <p class="set-sub">Playlists, listening history and settings live in your account.</p>
+        <div class="set-label" style="margin-top:18px">Sync across devices</div>
+        <div class="sync-note"><span class="side-ico">sync</span><div>Sign in on your phone and everything follows you — playlists, likes, covers and settings. <b>Install Musify</b> from the user menu for the full app.</div></div>
+        <div class="set-row"><span class="lbl">This device</span><button class="btn btn-ghost" id="syncNow">Sync now</button></div>
+        <div class="set-row"><div><div class="lbl">Backup file</div><div class="set-sub" style="margin:2px 0 0">Move a library snapshot to another device.</div></div><div style="display:flex;gap:8px"><button class="btn btn-ghost" id="syncExport">Export</button><button class="btn btn-ghost" id="syncImport">Import</button></div></div>
+        <input type="file" id="syncFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="set-pane" data-pane="about">
+        <div class="set-label">Musify</div>
+        <p class="set-sub">Version 2.0 · Your music, your library.</p>
+        <div class="set-row"><span class="lbl">Help &amp; Feedback</span><button class="btn btn-ghost" id="helpBtn">Open</button></div>
+        <div class="set-row"><span class="lbl">Pop-out player</span><button class="btn btn-ghost" id="popoutOpenBtn">Open</button></div>
+        <div class="set-row"><span class="lbl">Admin console</span><a class="btn btn-ghost" href="/admin" target="_blank" rel="noopener"><span class="side-ico" style="font-size:18px">admin_panel_settings</span>Open /admin</a></div>
+
+        <div class="set-label" style="margin-top:18px">System status</div>
+        <!-- From Uiverse.io by Cybercom682 - https://uiverse.io/Cybercom682/empty-wolverine-58
+             MIT License, Copyright (c) Cybercom682 -->
+        <div class="uiverse-alerts">
+          <div role="alert" class="uv-alert uv-success">
+            <svg stroke="currentColor" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 16h-1v-4h1m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+            <p>Success - Your library is up to date.</p>
+          </div>
+          <div role="alert" class="uv-alert uv-info">
+            <svg stroke="currentColor" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 16h-1v-4h1m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+            <p>Info - Search keywords improve with every song you play.</p>
+          </div>
+          <div role="alert" class="uv-alert uv-warning">
+            <svg stroke="currentColor" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 16h-1v-4h1m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+            <p>Warning - Allow pop-ups for the pop-out player.</p>
+          </div>
+          <div role="alert" class="uv-alert uv-error">
+            <svg stroke="currentColor" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 16h-1v-4h1m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+            <p>Error - Check the server connection and try again.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- Help -->
+<div class="modal-backdrop" id="helpModal"><div class="modal wide">
+  <h2>Help &amp; Feedback <button class="close-x" id="helpClose"><span class="side-ico">close</span></button></h2>
+  <p>One search checks your library, online songs, and lyric snippets. Start a listener search with <kbd>@username</kbd>. Songs you don't own can be found and downloaded straight from search — just hit play.</p>
+  <div class="ob-feat">
+    <div><span class="side-ico">search</span>Search a song by name or artist</div>
+    <div><span class="side-ico">download</span>If it isn't in your library, Musify finds an official version and downloads it</div>
+    <div><span class="side-ico">queue_music</span>Build playlists and reorder them any time</div>
+  </div>
+  <h3 class="shortcut-heading">Keyboard shortcuts</h3>
+  <div class="shortcut-grid">
+    <span><kbd>Space</kbd> Play / pause</span><span><kbd>←</kbd> / <kbd>→</kbd> Seek 5 seconds</span>
+    <span><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> Previous / next track</span><span><kbd>/</kbd> Focus search</span>
+    <span><kbd>M</kbd> Mute</span><span><kbd>S</kbd> Shuffle</span>
+    <span><kbd>R</kbd> Repeat</span><span><kbd>L</kbd> Save current song</span>
+    <span><kbd>↑</kbd> / <kbd>↓</kbd> Volume</span><span><kbd>?</kbd> Show shortcuts</span>
+  </div>
+  <div class="modal-actions"><button class="btn btn-primary" id="helpOk">Got it</button></div>
+</div></div>
+
+<!-- Username and password auth; browsing remains available without signing in. -->
+<div class="auth-screen" id="authScreen" aria-modal="true" role="dialog" aria-labelledby="authTitle">
+  <div class="auth-card">
+    <button class="auth-close" id="authCloseBtn" type="button" title="Continue listening" aria-label="Close sign-in"><span class="side-ico">close</span></button>
+    <div class="auth-logo" id="authLogo"></div>
+    <h1 id="authTitle">Welcome back</h1>
+    <p class="sub" id="authSub">Sign in to save songs and sync your library.</p>
+    <div class="auth-tabs" id="authTabs" role="tablist" aria-label="Account access">
+      <button class="on" type="button" data-mode="in" role="tab" aria-selected="true">Sign in</button>
+      <button type="button" data-mode="up" role="tab" aria-selected="false">Create account</button>
+    </div>
+    <form id="authForm" class="auth-form">
+      <label class="field-label" for="authUsername">Username</label>
+      <input id="authUsername" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]{3,20}" required>
+      <label class="field-label" for="authPassword">Password</label>
+      <input id="authPassword" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+      <p class="auth-error" id="authError" role="alert" aria-live="polite"></p>
+      <button class="btn btn-primary auth-submit" id="authSubmit" type="submit">Sign in</button>
+    </form>
+    <p class="auth-note">You can keep listening without an account. Sign in only when you want to save songs.</p>
+  </div>
+</div>
+
+<!-- Banned account lockout: raised by showTerminated() and kept up to date by /api/me/status. -->
+<div class="term-screen" id="terminatedScreen" role="alertdialog" aria-modal="true" aria-labelledby="termTitle">
+  <div class="term-card">
+    <div class="term-ico"><span class="side-ico">block</span></div>
+    <h1 id="termTitle">Your account has been terminated</h1>
+    <p id="termText">An administrator has closed this account, so playback and library access have stopped.</p>
+    <p class="term-note">If you think this is a mistake, contact whoever runs this Musify server.</p>
+  </div>
+</div>
+<script src="/js/app.js"></script>
+</body>
+</html>
