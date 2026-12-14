@@ -1489,21 +1489,22 @@ body.has-track .player{
 }
 .topbar-search-auth .rw-search:focus-within + .sign-in{flex:1 1 105px;min-width:105px}
 .topbar .sign-in:focus-visible,
-.rw-search .search-clear:focus-visible,
-.search-history .sh-x:focus-visible{
+.rw-search .search-clear:focus-visible{
   outline:2px solid #fff;outline-offset:2px
 }
 .search-history .sh-x{
-  width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:var(--r-pill);
-  background:#c91530;color:#fff;opacity:0;pointer-events:none;
-  transition:opacity var(--motion-fast),background-color var(--motion-fast),transform var(--motion-fast)
+  width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:50%;
+  background:transparent;color:#ff5268;opacity:0;pointer-events:none;
+  transition:opacity var(--motion-fast),color var(--motion-fast),transform var(--motion-fast)
 }
 .search-history .sh-chip:hover .sh-x,
 .search-history .sh-chip:focus-within .sh-x{
   opacity:1;pointer-events:auto
 }
-.search-history .sh-x:hover{background:#a80d27;color:#fff}
+.search-history .sh-x:hover{background:transparent;color:#ff304d;transform:scale(1.08)}
 .search-history .sh-x:active{transform:scale(.96)}
+.search-history .sh-x:focus-visible{outline:2px solid #ff5268;outline-offset:1px}
+.search-history .sh-x .side-ico{font-size:16px}
 button:disabled{cursor:not-allowed}
 .btn:disabled{opacity:.45;filter:none;transform:none;box-shadow:none}
 

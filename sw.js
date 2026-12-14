@@ -1,7 +1,7 @@
 /* Musify service worker — an app shell cache only. API calls and audio always go to the network. */
-const CACHE = 'musify-shell-v10';
+const CACHE = 'musify-shell-v11';
 const SHELL = [
-  '/', '/index.html', '/popout', '/appimages/icon.png', '/manifest.webmanifest',
+  '/', '/index.html', '/popout', '/appimages/icon.png?v=11', '/manifest.webmanifest',
   '/css/app.css', '/css/popout.css', '/js/theme-init.js', '/js/app.js', '/js/popout.js'
 ];
 
