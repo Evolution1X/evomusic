@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Musify">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0">
-<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/app.css?v=15">
 <link rel="stylesheet" href="/css/aurora.css?v=1">
 
 <script src="/js/theme-init.js"></script>
@@ -139,10 +139,7 @@
     <div class="library-results-heading" id="libraryResultsHeading">
       <span>In your library</span><span class="library-results-count" aria-live="polite"></span>
     </div>
-    <div class="list-head">
-      <div>#</div><div>Title</div><div class="t-dur" style="text-align:right">Time</div><div></div>
-    </div>
-    <div id="tracks" aria-live="polite" aria-busy="false"></div>
+    <div id="tracks" tabindex="0" role="region" aria-label="Songs in your library" aria-live="polite" aria-busy="false"></div>
     <div id="onlineWrap" class="online-wrap" aria-live="polite" aria-busy="false" style="display:none"></div>
 
     <section class="shelf-panel shelf-bottom" id="recPanel">
@@ -452,7 +449,7 @@
   </div>
 </div>
 <script src="/js/dropdowns.js?v=1"></script>
-<script src="/js/app.js?v=3"></script>
+<script src="/js/app.js?v=4"></script>
 <script src="/js/aurora.js"></script>
 </body>
 </html>

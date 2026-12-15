@@ -247,6 +247,9 @@ function renderTracks() {
   const q = state.search.trim().toLowerCase();
   state.filtered = q ? list.filter(t => fuzzyContains(t.searchText, q)) : list;
   el.tracks.innerHTML = '';
+  const hasSongs = !state.loading && state.filtered.length > 0;
+  el.tracks.classList.toggle('track-grid', hasSongs);
+  el.tracks.setAttribute('role', hasSongs ? 'list' : 'region');
   el.tracks.setAttribute('aria-busy', String(state.loading));
   if (state.loading) { el.tracks.innerHTML = skeletonTracks(9); return; }
   if (!list.length) {
@@ -284,6 +287,8 @@ let dragTrack = null;
 function trackRow(t, n) {
   const row = document.createElement('div');
   row.className = 'track'; row.dataset.url = t.url; row.dataset.path = t.path || '';
+  row.setAttribute('role', 'listitem');
+  row.tabIndex = 0;
   row.style.animationDelay = `${Math.min(n, 12) * 24}ms`;
   const on = state.liked && state.liked.has(t.path);
   const acts = [`<button class="t-act${on ? ' on' : ''}" type="button" role="menuitem" data-a="like" title="${on ? 'Remove from' : 'Save to'} Liked Songs" aria-label="${on ? 'Remove from' : 'Save to'} Liked Songs"><span class="side-ico">${on ? 'favorite' : 'favorite_border'}</span><span class="t-act-label">${on ? 'Remove from Liked Songs' : 'Save to Liked Songs'}</span></button>`,
@@ -315,7 +320,16 @@ function trackRow(t, n) {
     else if (a === 'add') openAddTo(t, false);
     else if (a === 'move') openAddTo(t, true);
   }));
-  row.addEventListener('click', () => {
+  row.addEventListener('click', event => {
+    if (event.target.closest('button, details, [data-dropdown-menu]')) return;
+    const list = currentList();
+    state.queue = list.slice();
+    const idx = list.indexOf(t);
+    queuePlay(idx >= 0 ? idx : 0);
+  });
+  row.addEventListener('keydown', event => {
+    if (event.target !== row || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
     const list = currentList();
     state.queue = list.slice();
     const idx = list.indexOf(t);
