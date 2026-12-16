@@ -40,7 +40,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('musify:' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
   set(k, v) { try { localStorage.setItem('musify:' + k, JSON.stringify(v)); return true; } catch (_) { return false; } }
 };
-const ACCENTS = ['#0000ee'];
+const ACCENTS = ['#699fff'];
 function setTheme(_pref, persist = true) {
   // `persist` is false when we are only applying a stored/server preference: writing it back
   // would pin the default for a first-time visitor and hide a choice made on another device.
@@ -49,12 +49,15 @@ function setTheme(_pref, persist = true) {
   $$('.theme-card').forEach(c => c.classList.toggle('on', c.dataset.theme === 'dark'));
 }
 function setAccent() {
-  const hex = '#0000ee';
+  const hex = '#699fff';
   store.set('accent', hex);
   const root = document.documentElement.style;
   root.setProperty('--accent', hex);
   root.setProperty('--accent-2', hex);
   root.setProperty('--on-accent', '#FFFFFF');
+  root.setProperty('--cta', '#ff5500');
+  root.setProperty('--ui-primary', hex);
+  root.setProperty('--ui-accent', '#ff5500');
   $$('.swatch').forEach(s => s.classList.toggle('on', s.dataset.c.toLowerCase() === hex.toLowerCase()));
   vizAccent = hex;
 }
@@ -100,7 +103,7 @@ const el = {};
 ['sidebar','backdrop','brandIcon','menuBtn','homeBtn','spotifyBtn','newPlBtn','plList','userChip','userAvatar','userName','userMenu',
  'menuMobile','menuSettings','menuHelp','menuLogout', 'main','topTitle','search','searchClearBtn','searchNav','libraryResultCount','exploreResultCount','settingsBtn','playlistHero','heroArt','heroTitle','heroMeta',
  'playAllBtn','playlistActions','plRename','plDelete','plDeleteModal','plDeleteMessage','plDeleteError','plDeleteCancel','plDeleteConfirm','tracks','onlineWrap','nowArt','nowTitle','nowArtist','shuffleBtn','prevBtn','playBtn','nextBtn',
- 'repeatBtn','curTime','durTime','seek','seekFill','durTime','vizBtn','popoutBtn','shortcutsBtn','volBtn','vol','volFill','viz',
+ 'repeatBtn','curTime','durTime','vizBtn','popoutBtn','shortcutsBtn','volBtn','viz',
  'spotifyModal','spotifyUrl','spotifyGo','spotifyCancel','spotifyClose','plModal','plTitle','plName','plCreate','plCancel',
  'addPlModal','addPlSong','addPlList','addPlClose','detailModal','detailArt','detailTitle','detailArtist','detailFacts','detailAdd','detailPlay','detailClose',
  'settingsModal','settingsClose','accentSwatches','langSel','voiceSel','setVizBtn','setAvatar','setDisplay','setUsername','avatarPickBtn','avatarRemoveBtn',
@@ -120,7 +123,7 @@ function setPlayerAvailability(available) {
   }
 }
 ['searchHistory','recPanel','recGrid','recSub','recEmpty','recRefresh','upNextPanel','upNextGrid','upNextSub',
- 'popoutCard','pcClose','pcPlay','pcPrev','pcNext','pcFill','pcTime',
+ 'popoutCard','pcClose','pcPlay','pcPrev','pcNext','pcTime',
  'pcTitle','pcArtist','pcArt','pcGrab','recentPanel','recentGrid','recentSub',
  'npPanel','npArt','npTitle','npArtist','npBody','npSource','npClose','npAbout','npBtn'].forEach(id => el[id] = $('#' + id));
 
@@ -246,6 +249,7 @@ function renderTracks() {
   const list = currentList();
   const q = state.search.trim().toLowerCase();
   state.filtered = q ? list.filter(t => fuzzyContains(t.searchText, q)) : list;
+  window.MusifyGlideSelect?.unmountWithin(el.tracks);
   el.tracks.innerHTML = '';
   const hasSongs = !state.loading && state.filtered.length > 0;
   el.tracks.classList.toggle('track-grid', hasSongs);
@@ -291,27 +295,23 @@ function trackRow(t, n) {
   row.tabIndex = 0;
   row.style.animationDelay = `${Math.min(n, 12) * 24}ms`;
   const on = state.liked && state.liked.has(t.path);
-  const acts = [`<button class="t-act${on ? ' on' : ''}" type="button" role="menuitem" data-a="like" title="${on ? 'Remove from' : 'Save to'} Liked Songs" aria-label="${on ? 'Remove from' : 'Save to'} Liked Songs"><span class="side-ico">${on ? 'favorite' : 'favorite_border'}</span><span class="t-act-label">${on ? 'Remove from Liked Songs' : 'Save to Liked Songs'}</span></button>`,
-                `<button class="t-act" type="button" role="menuitem" data-a="next" title="Play next" aria-label="Play next"><span class="side-ico">queue_play_next</span><span class="t-act-label">Play next</span></button>`,
-                `<button class="t-act" type="button" role="menuitem" data-a="queue" title="Add to queue" aria-label="Add to queue"><span class="side-ico">add_to_queue</span><span class="t-act-label">Add to queue</span></button>`,
-                `<button class="t-act" type="button" role="menuitem" data-a="lyrics" title="Lyrics" aria-label="Lyrics"><span class="side-ico">lyrics</span><span class="t-act-label">Lyrics</span></button>`,
-                `<button class="t-act" type="button" role="menuitem" data-a="info" title="Song details" aria-label="Song details"><span class="side-ico">info</span><span class="t-act-label">Song details</span></button>`,
-                `<button class="t-act" type="button" role="menuitem" data-a="add" title="Add to playlist" aria-label="Add to playlist"><span class="side-ico">playlist_add</span><span class="t-act-label">Add to playlist</span></button>`];
-  if (state.playlist) acts.push(`<button class="t-act" type="button" role="menuitem" data-a="move" title="Move to playlist" aria-label="Move to playlist"><span class="side-ico">drive_file_move</span><span class="t-act-label">Move to playlist</span></button>`);
+  const acts = [
+    { value: 'like', label: on ? 'Remove from Liked Songs' : 'Save to Liked Songs', icon: on ? 'favorite' : 'favorite_border' },
+    { value: 'next', label: 'Play next', icon: 'queue_play_next' },
+    { value: 'queue', label: 'Add to queue', icon: 'add_to_queue' },
+    { value: 'lyrics', label: 'Lyrics', icon: 'lyrics' },
+    { value: 'info', label: 'Song details', icon: 'info' },
+    { value: 'add', label: 'Add to playlist', icon: 'playlist_add' }
+  ];
+  if (state.playlist) acts.push({ value: 'move', label: 'Move to playlist', icon: 'drive_file_move' });
   row.innerHTML = `<div class="t-index"><span class="side-ico t-grip" title="Drag to reorder">drag_indicator</span><span class="t-num">${n + 1}</span><span class="side-ico t-play">play_arrow</span></div>
     <div class="t-main"><div class="t-art">${t.cover ? `<img src="${esc(t.cover)}" alt="" loading="lazy" onerror="this.remove()">` : discSVG(hueFor(t.name))}</div>
     <div class="t-text"><div class="t-title"></div><div class="t-artist"></div></div></div>
     <div class="t-dur">${t.dur ? fmt(t.dur) : '–:––'}</div>
-    <details class="track-more" data-dropdown>
-      <summary data-dropdown-trigger aria-label="More song actions" title="More song actions" aria-haspopup="menu" aria-expanded="false"><span class="side-ico" aria-hidden="true">more_horiz</span></summary>
-      <div class="track-more-menu" data-dropdown-menu role="menu" aria-label="Song actions">${acts.join('')}</div>
-    </details>`;
+    <div class="track-glide-host" data-glide-host></div>`;
   row.querySelector('.t-title').textContent = t.title;
   row.querySelector('.t-artist').textContent = t.artist || 'Unknown artist';
-  row.querySelectorAll('.t-act').forEach(b => b.addEventListener('click', e => {
-    e.stopPropagation();
-    window.MusifyDropdowns.close(b);
-    const a = b.dataset.a;
+  window.MusifyGlideSelect?.mountAction(row.querySelector('.track-glide-host'), acts, a => {
     if (a === 'info') showDetail(t);
     else if (a === 'lyrics') openLyrics(t);
     else if (a === 'like') toggleLike(t);
@@ -319,9 +319,9 @@ function trackRow(t, n) {
     else if (a === 'queue') queueAdd(t, false);
     else if (a === 'add') openAddTo(t, false);
     else if (a === 'move') openAddTo(t, true);
-  }));
+  }, { placeholder: 'More actions', ariaLabel: `Actions for ${t.title}`, size: 'sm', menuWidth: 210, align: 'right', iconOnly: true, className: 'glide-select--compact' });
   row.addEventListener('click', event => {
-    if (event.target.closest('button, details, [data-dropdown-menu]')) return;
+    if (event.target.closest('button, .glide-select')) return;
     const list = currentList();
     state.queue = list.slice();
     const idx = list.indexOf(t);
@@ -612,12 +612,10 @@ document.addEventListener('keydown', e => {
       break;
     case 'ArrowUp':
       e.preventDefault(); audio.muted = false; audio.volume = Math.min(1, audio.volume + 0.05);
-      el.volFill.style.width = audio.volume * 100 + '%'; el.vol.setAttribute('aria-valuenow', String(Math.round(audio.volume * 100)));
-      el.volBtn.innerHTML = '<span class="side-ico">volume_up</span>'; break;
+      syncVolumeUI(); break;
     case 'ArrowDown':
       e.preventDefault(); audio.volume = Math.max(0, audio.volume - 0.05);
-      el.volFill.style.width = audio.volume * 100 + '%'; el.vol.setAttribute('aria-valuenow', String(Math.round(audio.volume * 100)));
-      el.volBtn.innerHTML = `<span class="side-ico">${audio.muted || audio.volume === 0 ? 'volume_off' : 'volume_up'}</span>`; break;
+      syncVolumeUI(); break;
     case '?': e.preventDefault(); open(el.helpModal); break;
     case 'l': case 'L': toggleLike(state.queue[state.current]); break;
     case 'm': case 'M': el.volBtn.click(); break;
@@ -711,7 +709,14 @@ function setPlayIcon() {
 }
 audio.addEventListener('play', () => { setPlayIcon(); if (vizOn || popout) ensureGraph(); });
 audio.addEventListener('pause', () => { setPlayIcon(); reportListening(true); });
-audio.addEventListener('loadedmetadata', () => { el.durTime.textContent = fmt(audio.duration); });
+audio.addEventListener('loadedmetadata', () => {
+  el.durTime.textContent = fmt(audio.duration);
+  window.MusifySliders?.setDuration(isFinite(audio.duration) ? audio.duration : 0);
+});
+audio.addEventListener('durationchange', () => {
+  window.MusifySliders?.setDuration(isFinite(audio.duration) ? audio.duration : 0);
+});
+audio.addEventListener('volumechange', () => syncVolumeUI());
 audio.addEventListener('timeupdate', () => {
   if (!seeking) {
     const d = audio.duration || 0; setSeek(d ? audio.currentTime / d : 0);
@@ -743,50 +748,33 @@ window.addEventListener('pagehide', () => reportListening(true));
 let seeking = false, pendingSeek = null;
 function setSeek(p) {
   const pct = Math.max(0, Math.min(1, p)) * 100;
-  el.seekFill.style.width = pct + '%';
-  el.seek.setAttribute('aria-valuenow', String(Math.round(pct)));
+  window.MusifySliders?.setSeek(pct);
 }
-function attachSlider(node, scrub, commit) {
-  let active = false;
-  const pos = e => { const r = node.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
-  node.addEventListener('pointerdown', e => { active = true; try { node.setPointerCapture(e.pointerId); } catch (_) {} scrub(pos(e)); e.preventDefault(); });
-  node.addEventListener('pointermove', e => { if (active) scrub(pos(e)); });
-  const end = () => { if (!active) return; active = false; commit && commit(); };
-  node.addEventListener('pointerup', end); node.addEventListener('pointercancel', end);
+function syncVolumeUI() {
+  const pct = audio.muted ? 0 : Math.round(audio.volume * 100);
+  window.MusifySliders?.setVolume(pct);
+  if (el.volBtn) {
+    el.volBtn.innerHTML = `<span class="side-ico">${audio.muted || audio.volume === 0 ? 'volume_off' : 'volume_up'}</span>`;
+    el.volBtn.setAttribute('aria-pressed', String(audio.muted));
+  }
 }
-attachSlider(el.seek, p => { seeking = true; pendingSeek = p; setSeek(p); const d = audio.duration || 0; if (d) el.curTime.textContent = fmt(p * d); },
-  () => { if (pendingSeek != null && isFinite(audio.duration)) audio.currentTime = pendingSeek * audio.duration; pendingSeek = null; seeking = false; });
-el.seek.addEventListener('keydown', e => {
-  if (!isFinite(audio.duration)) return;
-  if (e.shiftKey && e.key === 'ArrowLeft') { e.preventDefault(); prev(); return; }
-  if (e.shiftKey && e.key === 'ArrowRight') { e.preventDefault(); next(false); return; }
-  const step = e.shiftKey ? 30 : 5;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') audio.currentTime = Math.max(0, audio.currentTime - step);
-  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') audio.currentTime = Math.min(audio.duration, audio.currentTime + step);
-  else if (e.key === 'Home') audio.currentTime = 0;
-  else if (e.key === 'End') audio.currentTime = audio.duration;
-  else return;
-  e.preventDefault();
+window.addEventListener('musify:seek-input', e => {
+  const p = Math.max(0, Math.min(1, Number(e.detail?.value) / 100));
+  seeking = true; pendingSeek = p; setSeek(p);
+  const d = audio.duration || 0; if (d) el.curTime.textContent = fmt(p * d);
 });
-attachSlider(el.vol, p => {
+window.addEventListener('musify:seek-commit', e => {
+  const p = e.detail?.value != null ? Math.max(0, Math.min(1, Number(e.detail.value) / 100)) : pendingSeek;
+  if (p != null && isFinite(audio.duration)) audio.currentTime = p * audio.duration;
+  pendingSeek = null; seeking = false;
+});
+window.addEventListener('musify:volume-input', e => {
+  const p = Math.max(0, Math.min(1, Number(e.detail?.value) / 100));
   audio.volume = p;
   if (audio.muted && p > 0) audio.muted = false;   // dragging the slider is an explicit "make sound"
-  el.volFill.style.width = p * 100 + '%';
-  el.vol.setAttribute('aria-valuenow', String(Math.round(p * 100)));
-  el.volBtn.innerHTML = `<span class="side-ico">${p === 0 || audio.muted ? 'volume_off' : 'volume_up'}</span>`;
+  syncVolumeUI();
 });
-el.vol.addEventListener('keydown', e => {
-  const step = e.shiftKey ? 0.1 : 0.05;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') audio.volume = Math.max(0, audio.volume - step);
-  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { audio.muted = false; audio.volume = Math.min(1, audio.volume + step); }
-  else if (e.key === 'Home') audio.volume = 0;
-  else if (e.key === 'End') { audio.muted = false; audio.volume = 1; }
-  else return;
-  e.preventDefault();
-  el.volFill.style.width = (audio.muted ? 0 : audio.volume * 100) + '%';
-  el.vol.setAttribute('aria-valuenow', String(Math.round(audio.volume * 100)));
-  el.volBtn.innerHTML = `<span class="side-ico">${audio.muted || audio.volume === 0 ? 'volume_off' : 'volume_up'}</span>`;
-});
+syncVolumeUI();
 
 el.playBtn.addEventListener('click', () => {
   if (!state.queue.length) { if (currentList().length) { state.queue = currentList().slice(); playIndex(0); } return; }
@@ -800,9 +788,7 @@ el.repeatBtn.addEventListener('click', () => { state.repeat = state.repeat === '
 el.vizBtn.addEventListener('click', () => setViz(!vizOn));
 el.volBtn.addEventListener('click', () => {
   audio.muted = !audio.muted;
-  el.volBtn.innerHTML = `<span class="side-ico">${audio.muted ? 'volume_off' : 'volume_up'}</span>`;
-  el.volFill.style.width = (audio.muted ? 0 : audio.volume * 100) + '%';
-  el.vol.setAttribute('aria-valuenow', String(Math.round((audio.muted ? 0 : audio.volume) * 100)));
+  syncVolumeUI();
 });
 
 /* ---------- visualiser ---------- */
@@ -885,7 +871,7 @@ function syncMini() {
     el.pcArtist.textContent = t ? (t.artist || 'Unknown artist') : 'Pick a song to start';
     el.pcArt.innerHTML = t ? (t.cover ? `<img src="${esc(t.cover)}" alt="">` : discSVG(hueFor(t.name))) : discSVG(145);
   }
-  el.pcFill.style.width = (d ? Math.min(100, audio.currentTime / d * 100) : 0) + '%';
+  window.MusifySliders?.setSeek(d ? Math.min(100, audio.currentTime / d * 100) : 0);
   el.pcTime.textContent = `${fmt(audio.currentTime)} / ${fmt(d)}`;
   el.pcPlay.innerHTML = `<span class="side-ico">${audio.paused ? 'play_arrow' : 'pause'}</span>`;
 }
@@ -1347,6 +1333,8 @@ function syncPersonal() {
   setAccent();
   el.langSel.value = p.language || 'system';
   el.voiceSel.value = p.voice || 'Mira';
+  window.MusifyGlideSelect?.syncNativeSelect(el.langSel);
+  window.MusifyGlideSelect?.syncNativeSelect(el.voiceSel);
 }
 async function savePersonal(patch) {
   if (isGuestAccount()) {
@@ -1747,6 +1735,7 @@ function updateUserChip() {
   const u = sess.me;
   const show = !!(u && u.provider !== 'guest');
   el.userChip.style.display = show ? 'flex' : 'none';
+  el.userMenu.style.display = show ? '' : 'none';
   // Guests get a Sign in button in the top bar instead of a profile chip.
   if (el.signInBtn) el.signInBtn.style.display = show ? 'none' : 'flex';
   if (!show) { window.MusifyDropdowns.close(el.userMenu); return; }

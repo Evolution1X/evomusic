@@ -1,5 +1,6 @@
 *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
+#root{height:100%}
 :root{
   --bg:#303030; --surface:#383838; --surface-2:#424242; --tile:#242424;
   --border:rgba(255,255,255,.16); --border-2:rgba(255,255,255,.28);
@@ -31,7 +32,7 @@ input,select{font:inherit}
 @keyframes shimmer{100%{background-position:-200% 0}}
 *{scrollbar-width:none}*::-webkit-scrollbar{width:0;height:0;display:none}
 
-#bgLayer{position:fixed;inset:-30px;filter:blur(9px);z-index:0;background-size:cover;background-position:center}
+#bgLayer{position:fixed;inset:-30px;filter:blur(9px);z-index:0;opacity:0;background-size:cover;background-position:center}
 #bgLayer::after{content:'';position:absolute;inset:0;background:var(--bg);opacity:.45}
 #viz{position:fixed;left:0;right:0;bottom:0;height:110px;z-index:1;pointer-events:none;opacity:0;transition:opacity .3s}
 #viz.on{opacity:.85}
@@ -1630,4 +1631,78 @@ button:disabled{cursor:not-allowed}
   background: transparent;
   box-shadow: none;
   text-shadow: 0 0 8px rgba(255, 23, 68, .55);
+}
+
+/* ---------- GradientASCII page background + layout audit fixes ---------- */
+body { background: #070a12; }
+.app { background: transparent; }
+.sidebar,
+.sidebar.open { background: transparent; }
+.side-top,
+.side-lib,
+.sidebar.open .side-top,
+.sidebar.open .side-lib {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.main {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+.np-panel {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+.np-about { background: color-mix(in srgb, var(--surface-2) 78%, transparent); }
+.topbar { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.player { background: color-mix(in srgb, var(--player-bg) 62%, transparent); }
+.modal-actions { flex-wrap: wrap; }
+
+@media (hover: none) {
+  .search-history .sh-x,
+  .music-card .hist-x { opacity: 1; pointer-events: auto; }
+  .hero-art .art-change,
+  .card-art .card-play { opacity: 1; transform: none; }
+}
+
+@media (max-width: 900px) {
+  .topbar .topbar-search-auth .rw-search,
+  .topbar .topbar-search-auth .rw-search:focus-within {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+  }
+  .topbar .topbar-search-auth .sign-in { flex: 0 0 auto; }
+  .player {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px;
+  }
+  .player .play-btn { width: 40px; height: 40px; }
+  .player .ctl-row { gap: 12px; }
+  .main { padding-bottom: calc(var(--player-h, 140px) + 24px); }
+  .sidebar { padding-bottom: calc(var(--player-h, 140px) + 8px); }
+  .app.np-open .np-panel {
+    padding-bottom: calc(var(--player-h, 140px) + 24px);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  #toast-container {
+    top: auto;
+    bottom: calc(var(--player-h, 140px) + 14px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    align-items: center;
+    width: calc(100vw - 24px);
+    max-width: 420px;
+  }
+  #viz { bottom: calc(var(--player-h, 140px) + 4px); }
+  .popout-card { bottom: calc(var(--player-h, 140px) + 14px); }
 }

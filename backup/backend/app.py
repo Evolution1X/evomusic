@@ -115,7 +115,7 @@ DB_DIR = _env_path("DB_DIR", ROOT_DIR / "db")
 MUSIC_ROOT = _env_path("MUSIC_ROOT", ROOT_DIR / "music")
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8080"))
-FRONTEND = os.environ.get("PLAYER_HTML", "html/index.html")
+FRONTEND = os.environ.get("PLAYER_HTML", "dist/index.html")
 DEBUG = os.environ.get("DEBUG", "").lower() in {"1", "true", "yes"}
 FFMPEG_EXE = _resolve_ffmpeg()
 STARTED_AT = time.monotonic()
@@ -919,19 +919,22 @@ def api_play():
 @app.get("/index.html")
 def index():
     page = ROOT_DIR / FRONTEND
-    if not page.is_file(): return "<h1>Frontend not found</h1>", 404
+    if not page.is_file():
+        return "Frontend build not found. Run npm run build before starting the server.", 503
     return send_file(page)
 
 @app.get("/p/<share>")
 def shared_playlist_page(share):
     """Public playlist links open the app on that playlist (the SPA reads the path)."""
     page = ROOT_DIR / FRONTEND
-    if not page.is_file(): abort(404)
+    if not page.is_file():
+        return "Frontend build not found. Run npm run build before starting the server.", 503
     return send_file(page)
 
 @app.get("/status")
 def status_page():
-    page = ROOT_DIR / "html" / "status.html"
+    page = ROOT_DIR / "dist" / "status.html"
+    if not page.is_file(): page = ROOT_DIR / "html" / "status.html"
     if not page.is_file(): abort(404)
     return send_file(page)
 
@@ -960,7 +963,8 @@ def not_found(err):
     """A real 404 page for people, JSON for the API."""
     if request.path.startswith("/api/") or request.path in ("/manifest.webmanifest", "/sw.js"):
         return jsonify(error="Not found"), 404
-    page = ROOT_DIR / "404.html"
+    page = ROOT_DIR / "dist" / "404.html"
+    if not page.is_file(): page = ROOT_DIR / "404.html"
     if page.is_file() and request.accept_mimetypes.best != "application/json":
         return send_file(page), 404
     return jsonify(error="Not found"), 404
@@ -969,7 +973,8 @@ def not_found(err):
 @app.get("/popout")
 def popout_page():
     """Same-origin mini player — reliable window.opener/postMessage, unlike a Blob page."""
-    page = ROOT_DIR / "html" / "popout.html"
+    page = ROOT_DIR / "dist" / "popout.html"
+    if not page.is_file(): page = ROOT_DIR / "html" / "popout.html"
     if not page.is_file(): abort(404)
     return send_file(page)
 
@@ -1878,6 +1883,8 @@ def serve_static(filename):
     if ".." in filename or filename.startswith("/") or filename.startswith("api/"): abort(404)
     if filename.lower().endswith((".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".css", ".js", ".woff", ".woff2", ".ttf")):
         file_path = ROOT_DIR / filename
+        if not file_path.is_file():
+            file_path = ROOT_DIR / "dist" / filename
         if file_path.is_file(): return send_file(file_path)
     abort(404)
 

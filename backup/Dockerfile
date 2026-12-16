@@ -1,3 +1,13 @@
+FROM node:24-alpine AS frontend
+
+WORKDIR /src
+COPY package.json package-lock.json vite.config.js /src/
+RUN npm ci
+COPY frontend/ /src/frontend/
+COPY html/ /src/html/
+COPY css/ /src/css/
+RUN npm run build
+
 FROM python:3.12-slim
 
 RUN apt-get update \
@@ -13,6 +23,7 @@ COPY backend/ /app/backend/
 COPY html/ /app/html/
 COPY css/ /app/css/
 COPY js/ /app/js/
+COPY --from=frontend /src/dist/ /app/dist/
 COPY 404.html manifest.webmanifest sw.js /app/
 COPY appimages/ /app/appimages/
 

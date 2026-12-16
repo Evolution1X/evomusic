@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Musify">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0">
-<link rel="stylesheet" href="/css/app.css?v=15">
+<link rel="stylesheet" href="/css/app.css?v=16">
 <link rel="stylesheet" href="/css/aurora.css?v=1">
 
 <script src="/js/theme-init.js"></script>
@@ -51,13 +51,13 @@
     <div class="side-lib">
     <div class="side-heading">Your Library <button class="icon-btn" id="newPlBtn" style="width:28px;height:28px;background:none" title="New playlist"></button></div>
     <div class="side-pl" id="plList"></div>
-    <div class="side-user" data-dropdown>
-      <button class="user-chip" id="userChip" type="button" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false" style="display:none">
+    <div class="side-user">
+      <div class="user-chip" id="userChip" style="display:none">
         <div class="avatar" id="userAvatar"></div>
         <div class="nm" id="userName">You</div>
-        <span class="side-ico" style="font-size:20px;color:var(--text-3)">more_horiz</span>
-      </button>
-      <div class="user-menu" id="userMenu" data-dropdown-menu role="menu" aria-label="Account options">
+      </div>
+      <div class="glide-account-host" id="userMenu" style="display:none"></div>
+      <div class="glide-command-targets" hidden>
         <button id="menuMobile" type="button" role="menuitem"><span class="side-ico">smartphone</span>Download mobile app</button>
         <button id="menuSettings" type="button" role="menuitem"><span class="side-ico">settings</span>Settings</button>
         <button id="menuHelp" type="button" role="menuitem"><span class="side-ico">help</span>Help &amp; Feedback</button>
@@ -104,16 +104,14 @@
           <div class="hero-meta" id="heroMeta"></div>
           <div class="hero-actions">
             <button class="btn btn-primary" id="playAllBtn"><span class="side-ico">play_arrow</span>Play</button>
-            <details class="playlist-actions" id="playlistActions" data-dropdown style="display:none">
-              <summary class="btn btn-ghost" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false"><span class="side-ico">more_horiz</span>Options</summary>
-              <div class="playlist-actions-menu" data-dropdown-menu role="menu" aria-label="Playlist options">
-                <button class="btn btn-ghost" id="plCoverBtn" type="button" role="menuitem"><span class="side-ico">add_photo_alternate</span>Change cover</button>
-                <button class="btn btn-ghost" id="plShareBtn" type="button" role="menuitem"><span class="side-ico">share</span>Share playlist</button>
-                <button class="btn btn-ghost" id="plPrivacyBtn" type="button" role="menuitem"><span class="side-ico">public</span>Make private</button>
-                <button class="btn btn-ghost" id="plRename" type="button" role="menuitem"><span class="side-ico">edit</span>Rename playlist</button>
-                <button class="btn btn-danger" id="plDelete" type="button" role="menuitem" title="Permanently delete this playlist"><span class="side-ico">delete_forever</span>Delete playlist</button>
-              </div>
-            </details>
+            <div class="playlist-actions" id="playlistActions" style="display:none"></div>
+            <div class="glide-command-targets" hidden>
+              <button class="btn btn-ghost" id="plCoverBtn" type="button">Change cover</button>
+              <button class="btn btn-ghost" id="plShareBtn" type="button">Share playlist</button>
+              <button class="btn btn-ghost" id="plPrivacyBtn" type="button">Change visibility</button>
+              <button class="btn btn-ghost" id="plRename" type="button">Rename playlist</button>
+              <button class="btn btn-danger" id="plDelete" type="button" title="Permanently delete this playlist">Delete playlist</button>
+            </div>
           </div>
         </div>
       </div>
@@ -189,7 +187,7 @@
     </div>
     <div class="seek-row">
       <span class="time" id="curTime">0:00</span>
-      <div class="slider" id="seek" role="slider" tabindex="0" aria-label="Seek through track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="slider-track"><div class="slider-fill" id="seekFill"></div></div></div>
+      <div class="elastic-host seek-elastic" id="seekHost"></div>
       <span class="time" id="durTime">0:00</span>
     </div>
   </div>
@@ -200,7 +198,7 @@
     <button class="ctl" id="popoutBtn" title="Pop out player"><span class="side-ico">open_in_new</span></button>
     <button class="ctl" id="shortcutsBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><span class="side-ico">keyboard</span></button>
     <button class="ctl" id="volBtn" title="Mute (M)" aria-label="Mute"><span class="side-ico">volume_up</span></button>
-    <div class="slider vol" id="vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="slider-track"><div class="slider-fill" id="volFill" style="width:100%"></div></div></div>
+    <div class="vol elastic-host vol-elastic" id="volHost"></div>
   </div>
 </div>
 
@@ -211,7 +209,7 @@
     <div class="pc-art" id="pcArt"></div>
     <div class="pc-info"><div class="pc-title" id="pcTitle">Nothing playing</div><div class="pc-artist" id="pcArtist">Pick a song to start</div></div>
   </div>
-  <div class="pc-bar"><div class="pc-fill" id="pcFill"></div></div>
+  <div class="pc-bar elastic-host mini-elastic" id="pcBarHost"></div>
   <div class="pc-controls">
     <button id="pcPrev" title="Previous"><span class="side-ico">skip_previous</span></button>
     <button id="pcPlay" class="pc-play" title="Play/Pause"><span class="side-ico">play_arrow</span></button>
@@ -308,14 +306,17 @@
         <div class="swatches" id="accentSwatches"></div>
         <div class="set-label">Language</div>
         <div class="set-row"><span class="lbl">Language</span>
-          <select class="sel" id="langSel"><option value="system">System</option><option>English</option><option>Urdu</option><option>Hindi</option><option>Punjabi</option><option>Arabic</option><option>Spanish</option><option>Korean</option><option>Japanese</option></select>
+          <div class="glide-control" data-glide-control="langSel"></div>
+          <select class="sel glide-native-select" id="langSel" aria-hidden="true" tabindex="-1"><option value="system">System</option><option>English</option><option>Urdu</option><option>Hindi</option><option>Punjabi</option><option>Arabic</option><option>Spanish</option><option>Korean</option><option>Japanese</option></select>
         </div>
         <div class="set-row"><span class="lbl">Voice</span>
-          <select class="sel" id="voiceSel"><option>Mira</option><option>Atlas</option><option>Nova</option><option>Juno</option></select>
+          <div class="glide-control" data-glide-control="voiceSel"></div>
+          <select class="sel glide-native-select" id="voiceSel" aria-hidden="true" tabindex="-1"><option>Mira</option><option>Atlas</option><option>Nova</option><option>Juno</option></select>
         </div>
         <div class="set-row"><span class="lbl">Visualiser</span><button class="btn btn-ghost" id="setVizBtn">Toggle</button></div>
         <div class="set-row"><span class="lbl">Sleep timer</span>
-          <select class="sel" id="sleepSel"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option><option value="track">End of track</option></select>
+          <div class="glide-control" data-glide-control="sleepSel"></div>
+          <select class="sel glide-native-select" id="sleepSel" aria-hidden="true" tabindex="-1"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option><option value="track">End of track</option></select>
         </div>
         <div class="set-label" style="margin-top:18px">Discord Rich Presence</div>
         <p class="set-sub">Paste your Discord application ID (Developer Portal → your app → Application ID). Musify reconnects automatically when Discord is open.</p>
@@ -448,8 +449,5 @@
     <p class="term-note">If you think this is a mistake, contact whoever runs this Musify server.</p>
   </div>
 </div>
-<script src="/js/dropdowns.js?v=1"></script>
-<script src="/js/app.js?v=4"></script>
-<script src="/js/aurora.js"></script>
 </body>
 </html>
